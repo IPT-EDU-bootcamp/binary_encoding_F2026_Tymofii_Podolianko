@@ -1,0 +1,323 @@
+\documentclass{kpi-lab}
+\usepackage{tabularx}
+
+\title{Комп'ютерний практикум \textnumero 1.
+Реалізація алгоритму Base64}
+\author{ФБ-51мн Подолянко Тимофій}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\chapter{Деталі програмної реалізації}
+
+Base64 кодер та декодер реалізовано мовою програмування Zig.
+Функціонал доступний у вигляді програми командного рядку.
+
+\section{Особливості програмної реалізації}
+
+Згідно з вимогами завдання використано алфавіт,
+який відрізняється від запропонованого у RFC4648 заміною
+символу \enquote{/} на \enquote{\textbackslash}.
+
+Повний використаний алфавіт наведено у таблиці \ref{table:alphabet}.
+
+\begin{table}
+  \caption{Алфавіт base64 кодування}\label{table:alphabet}
+  % tex-fmt: off
+  \begin{tabularx}{\textwidth}{rlrlrlrl}
+    Value & Encoding & Value & Encoding & Value & Encoding & Value & Encoding       \\
+        0 & A        &    16 & Q        &    32 & g        &    48 & w              \\
+        1 & B        &    17 & R        &    33 & h        &    49 & x              \\
+        2 & C        &    18 & S        &    34 & i        &    50 & y              \\
+        3 & D        &    19 & T        &    35 & j        &    51 & z              \\
+        4 & E        &    20 & U        &    36 & k        &    52 & 0              \\
+        5 & F        &    21 & V        &    37 & l        &    53 & 1              \\
+        6 & G        &    22 & W        &    38 & m        &    54 & 2              \\
+        7 & H        &    23 & X        &    39 & n        &    55 & 3              \\
+        8 & I        &    24 & Y        &    40 & o        &    56 & 4              \\
+        9 & J        &    25 & Z        &    41 & p        &    57 & 5              \\
+       10 & K        &    26 & a        &    42 & q        &    58 & 6              \\
+       11 & L        &    27 & b        &    43 & r        &    59 & 7              \\
+       12 & M        &    28 & c        &    44 & s        &    60 & 8              \\
+       13 & N        &    29 & d        &    45 & t        &    61 & 9              \\
+       14 & O        &    30 & e        &    46 & u        &    62 & +              \\
+       15 & P        &    31 & f        &    47 & v        &    63 & \textbackslash \\
+  \end{tabularx}
+  % tex-fmt: on
+\end{table}
+
+Для зворотного перетворення будується розріджений масив,
+який індексується значеннями символів алфавіту в ASCII
+кодуванні із зсувом. Для символів алфавіту в масиві
+записані відповідні шестибітові значення.
+Зокрема, для розглянутого алфавіту зсув дорівнює \(-43\)
+у таблиці \ref{table:inverse} наведено зворотне перетворення.
+
+\begin{table}
+  \caption{Таблиця декодування}\label{table:inverse}
+  % tex-fmt: off
+  \begin{tabularx}{\textwidth}{rlrlrlrl}
+     Symbol & Decoded & Symbol & Decoded & Symbol                & Decoded & Symbol & Decoded \\
+          + & 62      &      ? & INVALID &      S                & 18      &      g & 32      \\
+          , & INVALID &      @ & INVALID &      T                & 19      &      h & 33      \\
+          - & INVALID &      A & 0       &      U                & 20      &      i & 34      \\
+          . & INVALID &      B & 1       &      V                & 21      &      j & 35      \\
+          / & INVALID &      C & 2       &      W                & 22      &      k & 36      \\
+          0 & 52      &      D & 3       &      X                & 23      &      l & 37      \\
+          1 & 53      &      E & 4       &      Y                & 24      &      m & 38      \\
+          2 & 54      &      F & 5       &      Z                & 25      &      n & 39      \\
+          3 & 55      &      G & 6       &      \lbrack          & INVALID &      o & 40      \\
+          4 & 56      &      H & 7       &      \textbackslash   & 63      &      p & 41      \\
+          5 & 57      &      I & 8       &      \rbrack          & INVALID &      q & 42      \\
+          6 & 58      &      J & 9       &      \textasciicircum & INVALID &      r & 43      \\
+          7 & 59      &      K & 10      &      \_               & INVALID &      s & 44      \\
+          8 & 60      &      L & 11      &      \textasciigrave  & INVALID &      t & 45      \\
+          9 & 61      &      M & 12      &      a                & 26      &      u & 46      \\
+          : & INVALID &      N & 13      &      b                & 27      &      v & 47      \\
+          ; & INVALID &      O & 14      &      c                & 28      &      w & 48      \\
+          < & INVALID &      P & 15      &      d                & 29      &      x & 49      \\
+          = & INVALID &      Q & 16      &      e                & 30      &      y & 50      \\
+          > & INVALID &      R & 17      &      f                & 31      &      z & 51      \\
+  \end{tabularx}
+  % tex-fmt: on
+\end{table}
+
+\section{Тестування}
+
+У репозиторії також наведено набір тестових даних для декодера.
+Оскільки для їх створення було використано реалізований
+кодер, то він також вважається протестованим.
+
+Команди для виконання тестів з кореневої папки репозиторію:
+\begin{minted}{shell}
+zig build test
+./tests/test.sh
+\end{minted}
+
+Необхідна наявність компілятора Zig.
+
+\chapter{Збірка та виконання}
+
+\section{Збірка}
+
+Для збірки програми можна використати Docker:
+
+\begin{minted}{shell}
+docker build --output=out .
+\end{minted}
+
+Або за наявності в системі компілятора Zig:
+
+\begin{minted}{shell}
+zig build --release=safe --prefix zig-out install
+\end{minted}
+
+\section{Приклади використання}
+
+Кодування файлу виконується за допомогою наступної команди:
+
+\begin{minted}{shell}
+INPUT_FILE="/dev/stdin"
+OUTPUT_FILE="/dev/stdout"
+base64 --mode encode --input-file $INPUT_FILE --output-file $OUTPUT_FILE
+\end{minted}
+
+Файл виводу можна не вказувати, тоді програма
+записуватиме вихід у файл
+\verb|$INPUT_FILE.base64|.
+
+\begin{minted}{shell}
+INPUT_FILE="data.bin"
+tail --bytes 23  /dev/random > $INPUT_FILE
+base64 --mode encode --input-file $INPUT_FILE
+cat data.bin.base64
+\end{minted}
+
+Декодування виконується наступною командою:
+\begin{minted}{shell}
+INPUT_FILE="/dev/stdin"
+OUTPUT_FILE="/dev/stdout"
+base64 --mode decode --input-file $INPUT_FILE --output-file $OUTPUT_FILE
+\end{minted}
+
+Файл виходу зазначається обов'язково.
+
+Приклад з zig build для збірки та виконання програми, та
+порівнянням змісту із початковими даними:
+
+\begin{minted}{shell}
+BYTES=121
+tail --bytes $BYTES /dev/random |
+  tee random.bin |
+  zig build run -- --mode encode --input-file /dev/stdin --output-file /dev/stdout |
+  zig build run -- --mode decode --input-file /dev/stdin --output-file /dev/stdout |
+  tee decoded_random.bin |
+  (echo DECODED:; xxd | tee decoded_random.bin.hex);
+  echo ORIGINAL:; xxd ./random.bin | tee random.bin.hex;
+  diff random.bin.hex decoded_random.bin.hex || echo "Data is different after decoding :/"
+\end{minted}
+\begin{minted}{output}
+DECODED:
+00000000: 20ab 5363 1183 64e4 6a0c e88c 62e9 9b05   .Sc..d.j...b...
+00000010: af21 4985 c3ed 8557 07d9 5630 1a93 29ad  .!I....W..V0..).
+00000020: cece 71e2 c2cd 92c9 93cf 8950 d049 1b5a  ..q........P.I.Z
+00000030: 862f e2d1 36f8 b509 7c25 b952 0d98 bc57  ./..6...|%.R...W
+00000040: 32a3 ce7a 2f0e e54b e3cb 8a43 718f 7d27  2..z/..K...Cq.}'
+00000050: ceb7 928e 94ad 5b32 ce52 e94b a7a4 7242  ......[2.R.K..rB
+00000060: 6630 70ca 1683 3123 74ac 2073 f390 1373  f0p...1#t. s...s
+00000070: d967 486f 5d9e 1bfa 6f                   .gHo]...o
+ORIGINAL:
+00000000: 20ab 5363 1183 64e4 6a0c e88c 62e9 9b05   .Sc..d.j...b...
+00000010: af21 4985 c3ed 8557 07d9 5630 1a93 29ad  .!I....W..V0..).
+00000020: cece 71e2 c2cd 92c9 93cf 8950 d049 1b5a  ..q........P.I.Z
+00000030: 862f e2d1 36f8 b509 7c25 b952 0d98 bc57  ./..6...|%.R...W
+00000040: 32a3 ce7a 2f0e e54b e3cb 8a43 718f 7d27  2..z/..K...Cq.}'
+00000050: ceb7 928e 94ad 5b32 ce52 e94b a7a4 7242  ......[2.R.K..rB
+00000060: 6630 70ca 1683 3123 74ac 2073 f390 1373  f0p...1#t. s...s
+00000070: d967 486f 5d9e 1bfa 6f                   .gHo]...o
+\end{minted}
+
+\subsection{Приклад кодування даних}
+
+\begin{minted}{shell}
+./examples/encoding.sh
+\end{minted}
+\begin{minted}{output}
++ BASE64='zig build run --'
++ tail --bytes 27 /dev/random
++ zig build run -- --mode encode --input-file example.bin
++ cat example.bin.base64
+EvuG5764lZOQQz0aQ4vNqnQtzUWIMwe0zabT
++ tail --bytes 28 /dev/random
++ zig build run -- --mode encode --input-file example.bin
++ cat example.bin.base64
+UKOUOkaTqYGjUOjR6UtMCOfmvYUnzjHie67NVA==
++ tail --bytes 29 /dev/random
++ zig build run -- --mode encode --input-file example.bin
++ cat example.bin.base64
+A56FlS2Gmd87OcOLk4fs4987Mgv4Wm\EBuIVSSg=
++ tail --bytes 112 /dev/random
++ zig build run -- --mode encode --input-file example.bin
++ cat example.bin.base64
+OlItiTvsT7u\+PC\qwDZssW1P+p9EER1zey0Pt6yU+EoZjVOQaP8dH+bnwPWyhAfvCZnqX\aU3Cq
+CHpE5z2KGto9P8hnn9HdTMrhtQCfOtjJUsNPsBk4\w5zsqRoY9m+2BvxFXMF0JJe\S1ch0IZjw==
++ tail --bytes 113 /dev/random
++ zig build run -- --mode encode --input-file example.bin
++ cat example.bin.base64
+R270pGMgExz3tAXsc\lTGPbwXe2rTszBTLBsyMKtdncn2kuFmvkjK5boN7PCfz6\4z7pGgzz671f
+cAwpjNQJKQpJx75QhnSIZYR\+xDkydu1xTjMLkXjsvt77vX59wrB\v+Z0ZWpOYpMEfVTAKYNIfY=
++ tail --bytes 114 /dev/random
++ zig build run -- --mode encode --input-file example.bin
++ cat example.bin.base64
+l6d\1UFSEajB7VlnB+xUARickmj\Enj5hN9Je9yX8PaF3pgunDsEQWC\OH1Hc6dsoLhJLlA2a0KJ
+m+xpBL896YBlHPoaUzShp4L5pzX+i2DdU8fP9897fCFAdH8KTFdlxlGW2Gc2bBWhYvSPILUJ\Lmw
++ tail --bytes 115 /dev/random
++ zig build run -- --mode encode --input-file example.bin
++ cat example.bin.base64
+gBrvDNzyk6zP+iYMqxvnjhgyVM+vw+XzN7ZJoCmubJiV1MJtCjoMABWYypFsf+PaTPDx6\d3hAYK
+X99dHOaghABncaY8+wJYKA\hu\bvYqkrELt\t\vDh+ZcGdkfAP0xfZ3TS53iVVG6h2GEnTt04m+I
+rg==
+\end{minted}
+
+\subsection{Приклад декодування даних}
+\begin{minted}{shell}
+./examples/decoding.sh
+\end{minted}
+\begin{minted}{output}
++ BASE64='zig build run --'
++ tail --bytes 29 /dev/random
++ zig build run -- --mode encode --input-file example.bin
++ xxd example.bin
+00000000: 5e98 ae8e 474f 698d aeee 2047 f153 7d81  ^...GOi... G.S}.
+00000010: d575 4ac0 a675 b6cf 386a 09dd 4d         .uJ..u..8j..M
++ zig build run -- --mode decode --input-file example.bin.base64 --output-file /dev/stdout
++ xxd
+00000000: 5e98 ae8e 474f 698d aeee 2047 f153 7d81  ^...GOi... G.S}.
+00000010: d575 4ac0 a675 b6cf 386a 09dd 4d         .uJ..u..8j..M
+\end{minted}
+
+\subsection{Приклад декодування прокоментованих та спотворених даних}
+
+\begin{minted}{shell}
+#!/usr/bin/env bash
+set -e
+
+BASE64='./zig-out/bin/base64'
+
+echo -e "0rf76Gi7ugoL1nxC47kWILfRhWTLh\\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FCmQn\n-comment\nAAAA" > example.bin.base64
+echo "Commented file:"
+cat example.bin.base64
+$BASE64 --mode decode --input-file example.bin.base64 --output-file /dev/stdout | xxd
+
+echo "0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FCmQnAAAA" > example.bin.base64
+echo "Incorrect line length:"
+cat example.bin.base64
+$BASE64 --mode decode --input-file example.bin.base64 --output-file /dev/stdout | xxd
+
+echo "0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FAA" > example.bin.base64
+echo "Incorrect line length:"
+cat example.bin.base64
+$BASE64 --mode decode --input-file example.bin.base64 --output-file /dev/stdout | xxd
+
+echo "0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FA===" > example.bin.base64
+echo "Incorrect padding usage:"
+cat example.bin.base64
+$BASE64 --mode decode --input-file example.bin.base64 --output-file /dev/stdout | xxd
+
+echo "0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FAA/A" > example.bin.base64
+echo "Invalid symbol:"
+cat example.bin.base64
+$BASE64 --mode decode --input-file example.bin.base64 --output-file /dev/stdout | xxd
+\end{minted}
+\begin{minted}{output}
+Commented file:
+0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FCmQn
+-comment
+AAAA
+00000000: d2b7 fbe8 68bb ba0a 0bd6 7c42 e3b9 1620  ....h.....|B...
+00000010: b7d1 8564 cb87 f260 09ad 5a0e de41 9b79  ...d...`..Z..A.y
+00000020: a758 70b9 b29c 75b9 b876 6243 dfec 8a8a  .Xp...u..vbC....
+00000030: 9c72 ccc3 4f85 0a64 2700 0000            .r..O..d'...
+Incorrect line length:
+0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FCmQnAAAA
+00000000: d2b7 fbe8 68bb ba0a 0bd6 7c42 e3b9 1620  ....h.....|B...
+line 1: Incorrect line length (77)
+00000010: b7d1 8564 cb87 f260 09ad 5a0e de41 9b79  ...d...`..Z..A.y
+00000020: a758 70b9 b29c 75b9 b876 6243 dfec 8a8a  .Xp...u..vbC....
+error: IncorrectLineLength
+00000030: 9c72 ccc3 4f85 0a64 27                   .r..O..d'
+Incorrect line length:
+0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FAA
+00000000: d2b7 fbe8 68bb ba0a 0bd6 7c42 e3b9 1620  ....h.....|B...
+00000010: b7d1 8564 cb87 f260 09ad 5a0e de41 9b79  ...d...`..Z..A.y
+00000020: a758 70b9 b29c 75b9 b876 6243 dfec 8a8a  .Xp...u..vbC....
+00000030: 9c72 ccc3 4f85 00                        .r..O..
+Incorrect padding usage:
+0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FA===
+line 1, col 73: Incorrect padding usage
+error: IncorrectPadding
+00000000: d2b7 fbe8 68bb ba0a 0bd6 7c42 e3b9 1620  ....h.....|B...
+00000010: b7d1 8564 cb87 f260 09ad 5a0e de41 9b79  ...d...`..Z..A.y
+00000020: a758 70b9 b29c 75b9 b876 6243 dfec 8a8a  .Xp...u..vbC....
+00000030: 9c72 ccc3 4f85                           .r..O.
+Invalid symbol:
+0rf76Gi7ugoL1nxC47kWILfRhWTLh\JgCa1aDt5Bm3mnWHC5spx1ubh2YkPf7IqKnHLMw0+FAA/A
+line 1, col 75: Incorrect input symbol ('/')
+00000000: d2b7 fbe8 68bb ba0a 0bd6 7c42 e3b9 1620  ....h.....|B...
+error: IncorrectInputSymbol
+00000010: b7d1 8564 cb87 f260 09ad 5a0e de41 9b79  ...d...`..Z..A.y
+00000020: a758 70b9 b29c 75b9 b876 6243 dfec 8a8a  .Xp...u..vbC....
+00000030: 9c72 ccc3 4f85                           .r..O.
+\end{minted}
+
+Вихідні коди розміщено у
+\href{https://github.com/IPT-EDU-bootcamp/binary_encoding_F2026_Tymofii_Podolianko/tree/master/1_base64/impl}
+{
+  \faGithub{}GitHub-репозиторії за посиланням
+  % https://github.com/IPT-EDU-bootcamp/binary_encoding_F2026_Tymofii_Podolianko
+  https://github.com/IPT-EDU-bootcamp/binary\_encoding\_F2026\_Tymofii\_Podolianko
+}.
+
+\end{document}
