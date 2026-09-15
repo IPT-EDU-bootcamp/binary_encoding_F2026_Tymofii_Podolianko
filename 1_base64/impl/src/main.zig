@@ -194,3 +194,9 @@ fn subcommandInfo(_: std.mem.Allocator, _: std.Io, arguments_iterator: *std.proc
         }
     }
 }
+
+test {
+    _ = encoder;
+    _ = decoder;
+    _ = @import("tests.zig");
+}

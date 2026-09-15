@@ -210,3 +210,14 @@ fn decodeSymbol(sym: u8) !u6 {
     }
     return DecoderError.IncorrectInputSymbol;
 }
+
+test "symbols in alphabet can be decoded; others lead to error" {
+    for (0..std.math.maxInt(u8) + 1) |sym_| {
+        const sym: u8 = @truncate(sym_);
+        if (std.mem.findScalar(u8, ALPHABET, sym)) |_| {
+            _ = try decodeSymbol(sym);
+        } else {
+            try std.testing.expectError(DecoderError.IncorrectInputSymbol, decodeSymbol(sym));
+        }
+    }
+}
