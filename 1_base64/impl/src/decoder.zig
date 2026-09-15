@@ -52,6 +52,15 @@ pub fn decodeStream(reader: *std.Io.Reader, writer: *std.Io.Writer) !void {
         const unpadded_line = unpadded(line);
         if (unpadded_line.len < line.len) {
             message_end = true;
+            if (unpadded_line.len % 4 == 0) {
+                std.debug.print(ERROR_TEMPLATE_INCORRECT_PADDING ++ "\n", .{ lineno, unpadded_line.len });
+                return error.IncorrectPaddingUsage;
+            }
+        }
+
+        if (!message_end and line.len < LINE_LENGTH) {
+            std.debug.print(ERROR_TEMPLATE_INCORRECT_LINE_LENGTH ++ "\n", .{ lineno, line.len });
+            return error.IncorrectLineLength;
         }
 
         decodeLineWithErrorInfo(unpadded_line, writer, .{ .lineno = lineno }) catch |err| {
