@@ -24,7 +24,6 @@ pub const LineReader = struct {
     buffer: []u8,
     in_buffer: usize = 0,
     did_read: bool = false,
-    reader_eos: bool = false,
 
     pub fn next(self: *@This()) !?[]u8 {
         return if (self.did_read) {
@@ -67,12 +66,6 @@ pub const LineReader = struct {
     }
 
     fn bufferShiftOut(self: *@This(), count: usize) !usize {
-        if (self.reader_eos) {
-            return 0;
-        }
-        const read = try bufferNextFromReader(self.buffer, self.reader, count);
-        if (read < count)
-            self.reader_eos = true;
-        return read;
+        return try bufferNextFromReader(self.buffer, self.reader, count);
     }
 };
