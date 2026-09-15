@@ -28,7 +28,7 @@ test "some valid input must encode and decode without errors or data corruption"
         defer decoded_writer.deinit();
 
         var encoded_reader = std.Io.Reader.fixed(encoded_writer.written());
-        try decoder.decodeStream(&encoded_reader, &decoded_writer.writer);
+        try decoder.decodeStream(&encoded_reader, &decoded_writer.writer, .{});
         try std.testing.expectEqualSlices(
             u8,
             case,

@@ -108,7 +108,11 @@ fn subcommandDecode(_: std.mem.Allocator, io: std.Io, arguments_iterator: *std.p
 
     var output_file_writer = output_file.writer(io, &.{});
 
-    try decoder.decodeStream(&input_file_reader.interface, &output_file_writer.interface);
+    try decoder.decodeStream(
+        &input_file_reader.interface,
+        &output_file_writer.interface,
+        .{ .enforce_line_length = true },
+    );
     try output_file_writer.interface.flush();
 }
 

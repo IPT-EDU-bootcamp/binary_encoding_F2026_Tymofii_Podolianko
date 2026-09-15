@@ -28,7 +28,11 @@ const DecoderError = error{
     IncorrectPadding,
 };
 
-pub fn decodeStream(reader: *std.Io.Reader, writer: *std.Io.Writer) !void {
+const DecoderOptions = struct {
+    enforce_line_length: bool = false,
+};
+
+pub fn decodeStream(reader: *std.Io.Reader, writer: *std.Io.Writer, options: DecoderOptions) !void {
     var buffer: [LINE_LENGTH + 1]u8 = undefined;
     var line_start_reader = LineReader{
         .buffer = &buffer,
@@ -58,7 +62,7 @@ pub fn decodeStream(reader: *std.Io.Reader, writer: *std.Io.Writer) !void {
             }
         }
 
-        if (!message_end and line.len < LINE_LENGTH) {
+        if (options.enforce_line_length and !message_end and line.len < LINE_LENGTH) {
             std.debug.print(ERROR_TEMPLATE_INCORRECT_LINE_LENGTH ++ "\n", .{ lineno, line.len });
             return error.IncorrectLineLength;
         }
@@ -67,7 +71,7 @@ pub fn decodeStream(reader: *std.Io.Reader, writer: *std.Io.Writer) !void {
             switch (err) {
                 DecoderError.IncorrectInputLength => {
                     std.debug.print(ERROR_TEMPLATE_INCORRECT_LINE_LENGTH ++ "\n", .{ lineno, line.len });
-                    return error.IncorrectLineLength;
+                    return if (options.enforce_line_length) error.IncorrectLineLength else DecoderError.IncorrectInputLength;
                 },
                 else => return err,
             }
