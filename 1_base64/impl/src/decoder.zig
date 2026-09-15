@@ -52,6 +52,9 @@ pub fn decodeStream(reader: *std.Io.Reader, writer: *std.Io.Writer, options: Dec
             std.debug.print(WARNING_EXTRA_DATA ++ "\n", .{});
             return;
         }
+        if (options.enforce_line_length and line.len < LINE_LENGTH) {
+            message_end = true;
+        }
 
         const unpadded_line = unpadded(line);
         if (unpadded_line.len < line.len) {
@@ -60,11 +63,6 @@ pub fn decodeStream(reader: *std.Io.Reader, writer: *std.Io.Writer, options: Dec
                 std.debug.print(ERROR_TEMPLATE_INCORRECT_PADDING ++ "\n", .{ lineno, unpadded_line.len });
                 return error.IncorrectPaddingUsage;
             }
-        }
-
-        if (options.enforce_line_length and !message_end and line.len < LINE_LENGTH) {
-            std.debug.print(ERROR_TEMPLATE_INCORRECT_LINE_LENGTH ++ "\n", .{ lineno, line.len });
-            return error.IncorrectLineLength;
         }
 
         decodeLineWithErrorInfo(unpadded_line, writer, .{ .lineno = lineno }) catch |err| {
