@@ -1,27 +1,25 @@
 #include <assert.h>
 #include <err.h>
 #include <getopt.h>
-#include <iso646.h>
-#include <stdbool.h>
-#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
-#define DEFAULT_INPUT_PATH "/dev/stdin"
-#define DEFAULT_OUTPUT_PATH "/dev/stdout"
+#define DEFAULT_FILENAME_EXTENSION ".rle"
 #define DETAILED_USAGE                                                         \
   "Usage: %s [OPTION]...\n"                                                    \
   "  -d, --decode\n"                                                           \
   "         decode data\n"                                                     \
   "  -i, --input-file=FILE\n"                                                  \
-  "         input data from PATH (default /dev/stdin)\n"                       \
+  "         input data from PATH (default: read from stdin)\n"                 \
   "  -o, --output-file=FILE\n"                                                 \
-  "         output data to PATH (default /dev/stdout)\n"                       \
+  "         output data to PATH \n"                                            \
+  "         (default: write to stdout;\n"                                      \
+  "         \"<input-file>" DEFAULT_FILENAME_EXTENSION                         \
+  "\" if encoding and input file specified)\n"                                 \
   "  -h, --help\n"                                                             \
   "         show this usage message\n"
-
 #define RUN_MAX_LENGTH 129
 
 enum status
@@ -175,25 +173,38 @@ main(int argc, char* argv[])
     }
   };
 
-  FILE* input_file =
-    fopen(input_file_path ? input_file_path : DEFAULT_INPUT_PATH, "rb");
+  if (optind < argc) {
+    fprintf(stderr, "%s: extra arguments\n", argv[0]);
+    printf("Try '%s --help' for usage.\n", argv[0]);
+    return 1;
+  }
+
+  if (!decode && input_file_path != NULL && output_file_path == NULL) {
+    output_file_path =
+      malloc(strlen(input_file_path) + sizeof(DEFAULT_FILENAME_EXTENSION));
+    strcpy(output_file_path, input_file_path);
+    strcat(output_file_path, DEFAULT_FILENAME_EXTENSION);
+  }
+
+  FILE* input_file = stdin;
+  FILE* output_file = stdout;
+
+  if (input_file_path)
+    input_file = fopen(input_file_path, "rb");
   if (NULL == input_file)
     err(1, "could not open input file for reading");
   if (setvbuf(input_file, NULL, _IONBF, 0))
     err(1, NULL);
-  FILE* output_file =
-    fopen(output_file_path ? output_file_path : DEFAULT_OUTPUT_PATH, "wb");
-  if (NULL == output_file) {
-    fclose(input_file);
+
+  if (output_file_path)
+    output_file = fopen(output_file_path, "wb");
+  if (NULL == output_file)
     err(1, "could not open output file for writing");
-  }
-  if (setvbuf(output_file, NULL, _IONBF, 0)) {
-    fclose(input_file);
-    fclose(output_file);
+  if (setvbuf(output_file, NULL, _IONBF, 0))
     err(1, NULL);
-  }
 
   enum status status;
+
   if (decode)
     status = decode_file_to_file(input_file, output_file);
   else
