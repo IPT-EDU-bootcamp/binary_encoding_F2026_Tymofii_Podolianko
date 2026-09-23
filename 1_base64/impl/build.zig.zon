@@ -6,7 +6,7 @@
     .dependencies = .{
         .zargs = .{
             .url = "git+https://github.com/timofey282228/zargs.git#v0.0.3",
-            .hash = "zargs-0.0.2-PKfu2SgtAADF5AjPcy4D0g8f9gsuvkvM9ZENVrLWUN11",
+            .hash = "zargs-0.0.3-PKfu2SgtAAD9Qv0qkBoPiJb48uTIAl8EBkmR_5P8XNkK",
         },
     },
     .paths = .{
