@@ -35,7 +35,4 @@ test "some valid input must encode and decode without errors or data corruption"
             decoded_writer.written(),
         );
     }
-
-    var allocating_writer = std.Io.Writer.Allocating.init(std.testing.allocator);
-    defer allocating_writer.deinit();
 }

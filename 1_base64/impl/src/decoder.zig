@@ -8,9 +8,9 @@ const LINE_LENGTH = configuration.LINE_LENGTH;
 const INVERSE = @import("./coding.zig").INVERSE;
 
 const WARNING_EXTRA_DATA = "Extra data after message; ignoring";
-const ERROR_INCORRECT_INPUT_SYMBOL = "Incorrect input symbol"; // locatable
+const ERROR_INCORRECT_INPUT_SYMBOL = "Incorrect input symbol";
 const ERROR_INCORRECT_LINE_LENGTH = "Incorrect line length";
-const ERROR_INCORRECT_PADDING = "Incorrect padding usage"; // locatable
+const ERROR_INCORRECT_PADDING = "Incorrect padding usage";
 const TEXT_LINE = "line";
 const TEXT_COLUMN = "col";
 const TEMPLATE_LINE = TEXT_LINE ++ " {d}" ++ ": ";

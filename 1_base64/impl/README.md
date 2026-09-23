@@ -1,4 +1,4 @@
-# base64 encoded-decoder
+# base64 encoder-decoder
 
 ## Building binaries in Docker
 
