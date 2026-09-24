@@ -7,14 +7,18 @@
 #include <string.h>
 
 #define DEFAULT_FILENAME_EXTENSION ".rle"
+#define SMARTER_ENCODE_COPY_REPEAT_THRESHOLD 3
 #define DETAILED_USAGE                                                         \
-  "Usage: %s [OPTION]...\n"                                                    \
+  "Usage: %s [OPTION]... [INPUT FILE] [OUTPUT FILE]\n"                         \
   "  -d, --decode\n"                                                           \
   "         decode data\n"                                                     \
   "  -i, --input-file=FILE\n"                                                  \
-  "         input data from PATH (default: read from stdin)\n"                 \
+  "         input data from PATH\n"                                            \
+  "         Mutually exclusive with positional argument 1.\n"                  \
+  "         (default: read from stdin)\n"                                      \
   "  -o, --output-file=FILE\n"                                                 \
-  "         output data to PATH \n"                                            \
+  "         output data to PATH. \n"                                           \
+  "         Mutually exclusive with positional argument 2.\n"                  \
   "         (default: write to stdout;\n"                                      \
   "         \"<input-file>" DEFAULT_FILENAME_EXTENSION                         \
   "\" if encoding and input file specified)\n"                                 \
@@ -26,6 +30,12 @@ enum status
 {
   ok = 0,
   not_ok
+};
+
+enum encode_mode
+{
+  copy = 0,
+  repeat = 1,
 };
 
 static struct option long_options[] = {
@@ -62,41 +72,104 @@ stream_shift_buffer(FILE* stream,
   return fread(&buffer[moved], 1, count, stream);
 }
 
-static enum status
-encode_file_to_file(FILE* in_stream, FILE* out_stream)
+/// @brief Find the start index of a sequence of repeated bytes at least
+/// @p count bytes long.
+///
+/// @param count minimum length of repeated bytes sequence to find.
+/// @return sequence start index inside @p buffer
+///     or \c (size_t)-1 if no matching sequence is inside @p buffer.
+static size_t
+find_count_repeated(size_t length, uint8_t buffer[length], size_t count)
 {
-  uint8_t run[RUN_MAX_LENGTH];
-  size_t buffered_length =
-    stream_shift_buffer(in_stream, sizeof(run), run, sizeof(run));
-  while (buffered_length > 0) {
-    size_t run_length = 1;
-    for (int i = 1; i < buffered_length; i++) {
-      if (run[i] != run[0])
-        break;
-      run_length++;
-    }
-    if (run_length >= 2) {
-      uint8_t repeat[] = { repeat_header(run_length), run[0] };
-      if (1 != fwrite(repeat, sizeof(repeat), 1, out_stream)) {
-        warn(NULL);
-        return not_ok;
-      }
+  size_t mark = 0;
+  size_t element_repeated_count = 1;
+  for (size_t i = 1; i < length && element_repeated_count < count; i++) {
+    if (buffer[mark] == buffer[i]) {
+      element_repeated_count++;
     } else {
-      uint8_t copy = copy_header(run_length);
+      mark = i;
+      element_repeated_count = 1;
+    }
+  }
+  if (element_repeated_count < count)
+    return -1;
+  return mark;
+}
+
+static size_t
+find_repeated_length(size_t length, uint8_t buffer[length])
+{
+  size_t i = 0;
+  while (i < length && buffer[i] == buffer[0])
+    i++;
+  return i;
+}
+
+static enum status
+encode_to(FILE* out_stream,
+          enum encode_mode encode_mode,
+          size_t length,
+          uint8_t buffer[length])
+{
+  switch (encode_mode) {
+    case copy:
+      uint8_t copy = copy_header(length);
       if (1 != fwrite(&copy, sizeof(copy), 1, out_stream)) {
         warn(NULL);
         return not_ok;
       }
-      if (1 != fwrite(run, run_length, 1, out_stream)) {
+      if (1 != fwrite(buffer, length, 1, out_stream)) {
         warn(NULL);
         return not_ok;
       }
-    }
-    buffered_length +=
-      stream_shift_buffer(in_stream, sizeof(run), run, run_length);
-    buffered_length -= run_length;
+      break;
+    case repeat:
+      uint8_t repeat[] = { repeat_header(length), buffer[0] };
+      if (1 != fwrite(repeat, sizeof(repeat), 1, out_stream)) {
+        warn(NULL);
+        return not_ok;
+      }
+      break;
   }
   return ok;
+}
+
+static enum status
+smarter_endcode(FILE* in_stream, FILE* out_stream)
+{
+  uint8_t buffer[RUN_MAX_LENGTH];
+  size_t buffered_length =
+    stream_shift_buffer(in_stream, sizeof(buffer), buffer, sizeof(buffer));
+  while (buffered_length > 0) {
+    size_t encode_length;
+    enum encode_mode run_encode_mode;
+
+    size_t repeating_bytes_start = find_count_repeated(
+      buffered_length, buffer, SMARTER_ENCODE_COPY_REPEAT_THRESHOLD);
+    if (0 == repeating_bytes_start) {
+      run_encode_mode = repeat;
+      encode_length = find_repeated_length(buffered_length, buffer);
+    } else {
+      run_encode_mode = copy;
+      encode_length = ((size_t)-1 == repeating_bytes_start)
+                        ? buffered_length
+                        : repeating_bytes_start;
+    }
+
+    if (encode_to(out_stream, run_encode_mode, encode_length, buffer) != ok)
+      return not_ok;
+
+    buffered_length +=
+      stream_shift_buffer(in_stream, sizeof(buffer), buffer, encode_length);
+    buffered_length -= encode_length;
+  }
+  return ok;
+}
+
+static enum status
+encode_file_to_file(FILE* in_stream, FILE* out_stream)
+{
+  return smarter_endcode(in_stream, out_stream);
 }
 
 static enum status
@@ -173,10 +246,28 @@ main(int argc, char* argv[])
     }
   };
 
-  if (optind < argc) {
-    fprintf(stderr, "%s: extra arguments\n", argv[0]);
-    printf("Try '%s --help' for usage.\n", argv[0]);
-    return 1;
+  switch (argc - optind) {
+    case 1:
+      if (input_file_path == NULL) {
+        input_file_path = argv[optind];
+        break;
+      } else
+        goto extra;
+      break;
+    case 2:
+      if (input_file_path == NULL && output_file_path == NULL) {
+        input_file_path = argv[optind];
+        output_file_path = argv[optind + 1];
+        break;
+      } else
+        goto extra;
+      break;
+    extra:
+    default:
+      fprintf(stderr, "%s: extra arguments\n", argv[0]);
+      printf("Try '%s --help' for usage.\n", argv[0]);
+      return 1;
+      break;
   }
 
   if (!decode && input_file_path != NULL && output_file_path == NULL) {
