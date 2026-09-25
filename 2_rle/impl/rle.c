@@ -10,6 +10,10 @@
 #define SMARTER_ENCODE_COPY_REPEAT_THRESHOLD 3
 #define DETAILED_USAGE                                                         \
   "Usage: %s [OPTION]... [INPUT FILE] [OUTPUT FILE]\n"                         \
+  "RLE compress or decompress INPUT FILE into OUTPUT FILE.\n"                  \
+  "\n"                                                                         \
+  "Input and output files can also be provided as options.\n"                  \
+  "In such case corresponding positional arguments must not be present.\n"     \
   "  -d, --decode\n"                                                           \
   "         decode data\n"                                                     \
   "  -i, --input-file=FILE\n"                                                  \
