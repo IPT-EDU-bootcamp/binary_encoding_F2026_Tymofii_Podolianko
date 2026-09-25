@@ -251,6 +251,8 @@ main(int argc, char* argv[])
   };
 
   switch (argc - optind) {
+    case 0:
+      break;
     case 1:
       if (input_file_path == NULL) {
         input_file_path = argv[optind];
@@ -287,14 +289,14 @@ main(int argc, char* argv[])
   if (input_file_path)
     input_file = fopen(input_file_path, "rb");
   if (NULL == input_file)
-    err(1, "could not open input file for reading");
+    err(1, "could not open input file '%s' for reading", input_file_path);
   if (setvbuf(input_file, NULL, _IONBF, 0))
     err(1, NULL);
 
   if (output_file_path)
     output_file = fopen(output_file_path, "wb");
   if (NULL == output_file)
-    err(1, "could not open output file for writing");
+    err(1, "could not open output file '%s' for writing", output_file_path);
   if (setvbuf(output_file, NULL, _IONBF, 0))
     err(1, NULL);
 
