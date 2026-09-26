@@ -158,6 +158,8 @@ smarter_endcode(FILE* in_stream, FILE* out_stream)
       encode_length = ((size_t)-1 == repeating_bytes_start)
                         ? buffered_length
                         : repeating_bytes_start;
+      if (encode_length > RUN_MAX_LENGTH - 1)
+        encode_length = RUN_MAX_LENGTH - 1;
     }
 
     if (encode_to(out_stream, run_encode_mode, encode_length, buffer) != ok)
