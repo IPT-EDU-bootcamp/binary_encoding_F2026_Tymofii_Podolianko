@@ -36,14 +36,6 @@ class RLE:
         return completed.stdout
 
 
-def random_bytes(length: int) -> bytes:
-    return random.randbytes(length)
-
-
-def repeat_bytes(b: bytes, count: int):
-    return b * count
-
-
 LENGTHS_OF_INTEREST = (
     1,
     10,
