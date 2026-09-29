@@ -1,0 +1,17 @@
+.{
+    .name = .base64,
+    .version = "0.0.0",
+    .fingerprint = 0xcf9232760220ca87, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.16.0",
+    .dependencies = .{
+        .zargs = .{
+            .url = "git+https://github.com/timofey282228/zargs.git#v0.0.3",
+            .hash = "zargs-0.0.3-PKfu2SgtAAD9Qv0qkBoPiJb48uTIAl8EBkmR_5P8XNkK",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
