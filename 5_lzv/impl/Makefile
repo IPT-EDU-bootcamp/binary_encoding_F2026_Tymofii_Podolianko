@@ -1,0 +1,16 @@
+OPTIONS +=
+LIBBIT_STREAM_PATH := ../../3_bit_stream/impl
+CFLAGS_WARNINGS += -Wall -Wextra -Wno-old-style-declaration  # GNU GCC vs 6.11.5 C23
+CFLAGS_DEFINE_OPTIONS := $(foreach option,$(OPTIONS),-D$(option))
+CFLAGS += -std=c23 -D_GNU_SOURCE $(CFLAGS_DEFINE_OPTIONS) $(CFLAGS_WARNINGS)
+
+.PHONY: all clean test
+all:: lzw
+clean::
+	$(RM) -- lzw *.o
+lzw: lzw_dictionary.o $(LIBBIT_STREAM_PATH)/libbit_stream.a
+$(LIBBIT_STREAM_PATH)/libbit_stream.a:
+	$(MAKE) -C $(LIBBIT_STREAM_PATH) $(notdir $@)
+lzw: CFLAGS+=-I$(LIBBIT_STREAM_PATH)
+lzw: LDFLAGS+=-L$(LIBBIT_STREAM_PATH)
+lzw: LDLIBS+=-l:$(LIBBIT_STREAM_PATH)/libbit_stream.a
