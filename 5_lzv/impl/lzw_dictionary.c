@@ -84,6 +84,8 @@ lzw_dict_add(LZWDictionary* const dictionary,
   dictionary->previous[added_idx] = prev;
   dictionary->count += 1;
 
+  debug_printf("%s%lu\n", "Added ", (size_t)added_idx);
+
   return added_idx;
 }
 

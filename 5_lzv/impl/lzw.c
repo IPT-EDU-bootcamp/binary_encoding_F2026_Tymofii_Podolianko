@@ -1,5 +1,6 @@
 #include "bit_stream.h"
 #include "debug.h"
+#include "lzw_decoder.h"
 #include "lzw_dictionary.h"
 #include <alloca.h>
 #include <bits/getopt_core.h>
@@ -61,7 +62,7 @@ encode(FILE* const input_file, struct BitStream* const output_stream)
   LZWDictionary* const dictionary = &dictionary_;
   index_t prefix_idx = INVALID_INDEX;
 #if LZW_VARIABLE_INDEX_WIDTH
-  uint8_t index_width = 9; // hax
+  uint8_t index_width = 8; // hax
 #else
   uint8_t index_width = sizeof(index_t) * CHAR_BIT;
 #endif
@@ -76,13 +77,15 @@ encode(FILE* const input_file, struct BitStream* const output_stream)
         error = true;
         break;
       }
-      if (lzw_dict_add(dictionary, symbol, prefix_idx) ==
-          ((1 << index_width) - 1)) {
 #if LZW_VARIABLE_INDEX_WIDTH
+      const auto added_index = lzw_dict_add(dictionary, symbol, prefix_idx);
+      if (added_index == ((1 << index_width))) {
         index_width += 1;
         debug_printf("Encoder next code width %hu bits\n", index_width);
-#endif
       }
+#else
+      lzw_dict_add(dictionary, symbol, prefix_idx);
+#endif
       prefix_idx = lzw_dict_lookup(dictionary, symbol, INVALID_INDEX);
       assert(prefix_idx != INVALID_INDEX);
     } else {
@@ -138,20 +141,18 @@ typedef struct
 {
   FILE* output_file;
   bool* error;
-} CallbackArg;
+} DecoderPhraseOutputCallbackArg;
 
-static void
-decoder_write_phrase_callback(size_t count, symbol_t phrase[count], void* arg)
+static bool
+decoder_phrase_output_callback(size_t count, symbol_t phrase[count], void* arg_)
 {
-  CallbackArg* ca = arg;
-  // {
-  //   char* buffer = alloca(count + 1);
-  //   memcpy(buffer, phrase, count);
-  //   buffer[count] = '\0';
-  //   fprintf(stderr, "%s", buffer);
-  // }
-  fwrite(phrase, count, sizeof(symbol_t), ca->output_file);
-  *ca->error = false;
+  DecoderPhraseOutputCallbackArg* arg = arg_;
+  if (sizeof(symbol_t) !=
+      fwrite(phrase, count, sizeof(symbol_t), arg->output_file)) {
+    *arg->error = true;
+    return true;
+  }
+  return false;
 }
 
 static bool
@@ -159,101 +160,15 @@ decode(struct BitStream* const input_stream, FILE* const output_file)
 {
   bool err = false;
 
-  CallbackArg ca = {
+  DecoderPhraseOutputCallbackArg callback_arg = {
     .error = &err,
     .output_file = output_file,
   };
 
-  LZWDictionary dictionary_ = lzw_dict_new();
-  LZWDictionary* const dictionary = &dictionary_;
-#if LZW_VARIABLE_INDEX_WIDTH
-  uint8_t index_width = 9; // hax
-#else
-  uint8_t index_width = sizeof(index_t) * CHAR_BIT;
-#endif
-  index_t phrase;
-  index_t prev_phrase = INVALID_INDEX;
-
-  // # INITIAL READ
-
-  if (index_width !=
-      ReadBitSequence(input_stream, (void*)&phrase, index_width)) {
-    fprintf(stderr, "input file too short");
-    err = true;
-    goto destroy_dictionary;
-  }
-
-  if (!(phrase <= dictionary->count)) {
-    err = true;
-    error(0, 0, "Read unexpected index %ld!", (size_t)phrase);
-    goto destroy_dictionary;
-  }
-
-  debug_printf(
-    "Read %lu=%#lX (%d bits)\n", (size_t)phrase, (size_t)phrase, index_width);
-
-  lzw_dictionary_with_phrase(
-    dictionary, phrase, decoder_write_phrase_callback, &ca);
-
-  prev_phrase = phrase;
-
-  // # BUILD DICTIONARY LOOP
-  while (!err && (phrase = 0,
-                  index_width == ReadBitSequence(input_stream,
-                                                 (void*)&phrase,
-                                                 /* reads 8 here, why? */
-                                                 index_width))) {
-    debug_printf(
-      "Read %lu=%#lX (%d bits)\n", (size_t)phrase, (size_t)phrase, index_width);
-
-    if (!(phrase <= dictionary->count)) {
-      err = true;
-      error(0, 0, "Read unexpected index %ld!", (size_t)phrase);
-      break;
-    }
-
-    if /* phrase in dictionary */ (phrase < dictionary->count) {
-      index_t phrase_first_idx =
-        lzw_dictionary_phrase_first(dictionary, phrase);
-      debug_printf("Phrase %lu first index %lu symbol %lu (%c)\n",
-                   (size_t)phrase,
-                   (size_t)phrase_first_idx,
-                   (size_t)dictionary->symbol[phrase_first_idx],
-                   dictionary->symbol[phrase_first_idx]);
-      if (lzw_dict_add(dictionary,
-                       dictionary->symbol[phrase_first_idx],
-                       prev_phrase) == ((1 << index_width) - 2)) {
-#if LZW_VARIABLE_INDEX_WIDTH
-        index_width += 1;
-        debug_printf("Decoder next code width %hu bits\n", index_width);
-#endif
-      }
-    }
-
-    else /* new index */ {
-      debug_printf("Decoder special case for phrase %lu\n", (size_t)phrase);
-      const auto previous_phrase_first_sym =
-        dictionary
-          ->symbol[lzw_dictionary_phrase_first(dictionary, prev_phrase)];
-      const auto new_index =
-        lzw_dict_add(dictionary, previous_phrase_first_sym, prev_phrase);
-      assert(new_index == phrase);
-      if (new_index == ((1 << index_width) - 2)) {
-#if LZW_VARIABLE_INDEX_WIDTH
-        index_width += 1;
-        debug_printf("Decoder next code width %hu bits\n", index_width);
-#endif
-      }
-    }
-
-    prev_phrase = phrase;
-    lzw_dictionary_with_phrase(
-      dictionary, phrase, decoder_write_phrase_callback, &ca);
-    phrase = 0;
-  }
-
-destroy_dictionary:
-  lzw_dict_destroy(dictionary);
+  LZWDecoder decoder = lzw_decoder_new(nullptr);
+  err = lzw_decoder_decode(
+    &decoder, input_stream, decoder_phrase_output_callback, &callback_arg);
+  lzw_decoder_destroy(&decoder);
 
   return err;
 }
