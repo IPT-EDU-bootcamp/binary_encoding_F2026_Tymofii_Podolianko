@@ -1,0 +1,30 @@
+#include "lzw_dictionary.h"
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct
+{
+} LZWEncoderConfiguration;
+
+typedef struct
+{
+  uint8_t index_width;
+  LZWDictionary dictionary;
+} LZWEncoder;
+
+/// Callback type for lzw_encoder_encode() callbacks.
+/// If the callback returns \c true, encoding will stop.
+typedef bool
+LZWEncoderEncodeCallback(size_t code_bit_length, uint8_t* code, void* arg);
+
+LZWEncoder
+lzw_encoder_new(LZWEncoderConfiguration* configuration);
+
+void
+lzw_encoder_destroy(LZWEncoder* encoder);
+
+bool
+lzw_encoder_encode(LZWEncoder* encoder,
+                   FILE* input_stream,
+                   LZWEncoderEncodeCallback callback,
+                   void* callback_arg);

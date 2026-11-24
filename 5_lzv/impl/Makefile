@@ -8,7 +8,7 @@ CFLAGS += -std=c23 -D_GNU_SOURCE $(CFLAGS_DEFINE_OPTIONS) $(CFLAGS_WARNINGS)
 all:: lzw
 clean::
 	$(RM) -- lzw *.o
-lzw: lzw_dictionary.o lzw_decoder.o $(LIBBIT_STREAM_PATH)/libbit_stream.a
+lzw: lzw_dictionary.o lzw_encoder.o lzw_decoder.o $(LIBBIT_STREAM_PATH)/libbit_stream.a
 $(LIBBIT_STREAM_PATH)/libbit_stream.a:
 	$(MAKE) -C $(LIBBIT_STREAM_PATH) $(notdir $@)
 lzw: CFLAGS+=-I$(LIBBIT_STREAM_PATH)

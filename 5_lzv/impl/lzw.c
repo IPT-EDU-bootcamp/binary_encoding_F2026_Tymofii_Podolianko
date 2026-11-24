@@ -2,6 +2,7 @@
 #include "debug.h"
 #include "lzw_decoder.h"
 #include "lzw_dictionary.h"
+#include "lzw_encoder.h"
 #include <alloca.h>
 #include <bits/getopt_core.h>
 #include <err.h>
@@ -50,58 +51,34 @@
 
 typedef struct
 {
-  size_t dictionary_size_limit;
-} LZWEncoderConfiguration;
+  struct BitStream* output_stream;
+  bool* error;
+} EncoderCodeOutputCallbackArg;
+
+static bool
+encoder_encode_callback(size_t code_bit_length, uint8_t* code, void* arg_)
+{
+  EncoderCodeOutputCallbackArg* arg = arg_;
+  if (code_bit_length !=
+      WriteBitSequence(arg->output_stream, code, code_bit_length)) {
+    *arg->error = true;
+    return true;
+  }
+  return false;
+}
 
 static bool
 encode(FILE* const input_file, struct BitStream* const output_stream)
 {
   bool error = false;
-
-  LZWDictionary dictionary_ = lzw_dict_new();
-  LZWDictionary* const dictionary = &dictionary_;
-  index_t prefix_idx = INVALID_INDEX;
-#if LZW_VARIABLE_INDEX_WIDTH
-  uint8_t index_width = 8; // hax
-#else
-  uint8_t index_width = sizeof(index_t) * CHAR_BIT;
-#endif
-  symbol_t symbol;
-  while (1 == fread(&symbol, sizeof(symbol), 1, input_file)) {
-    const index_t entry_index = lzw_dict_lookup(dictionary, symbol, prefix_idx);
-    if (entry_index == INVALID_INDEX) {
-      debug_printf(
-        "Emit code for %lu (%d bits)\n", (size_t)prefix_idx, index_width);
-      if (index_width !=
-          WriteBitSequence(output_stream, (void*)&prefix_idx, index_width)) {
-        error = true;
-        break;
-      }
-#if LZW_VARIABLE_INDEX_WIDTH
-      const auto added_index = lzw_dict_add(dictionary, symbol, prefix_idx);
-      if (added_index == ((1 << index_width))) {
-        index_width += 1;
-        debug_printf("Encoder next code width %hu bits\n", index_width);
-      }
-#else
-      lzw_dict_add(dictionary, symbol, prefix_idx);
-#endif
-      prefix_idx = lzw_dict_lookup(dictionary, symbol, INVALID_INDEX);
-      assert(prefix_idx != INVALID_INDEX);
-    } else {
-      prefix_idx = entry_index;
-    }
-  }
-
-  debug_printf("Emit %lu\n", (size_t)prefix_idx);
-  if (!error)
-    error |= (index_width ==
-              WriteBitSequence(output_stream, (void*)&prefix_idx, index_width));
-
-  error = error || !(feof(input_file) && !ferror(input_file));
-
-  lzw_dict_destroy(dictionary);
-
+  EncoderCodeOutputCallbackArg callback_arg = {
+    .output_stream = output_stream,
+    .error = &error,
+  };
+  LZWEncoder encoder = lzw_encoder_new(nullptr);
+  error |= lzw_encoder_encode(
+    &encoder, input_file, encoder_encode_callback, &callback_arg);
+  lzw_encoder_destroy(&encoder);
   return error;
 }
 
@@ -209,6 +186,9 @@ decoder(char* const input_file_path, char* const output_file_path)
 
   if (CloseBitStream(&input_stream))
     warn("error closing input stream");
+
+  if (output_file != stdout)
+    fclose(output_file);
 
   return error;
 }

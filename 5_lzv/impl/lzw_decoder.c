@@ -1,6 +1,7 @@
 #include "lzw_decoder.h"
 #include "bit_stream.h"
 #include "debug.h"
+#include "lzw_dictionary.h"
 #include <limits.h>
 
 LZWDecoder
@@ -12,7 +13,6 @@ lzw_decoder_new(LZWDecoderConfiguration* const _)
 #else
     .index_width = sizeof(index_t) * CHAR_BIT,
 #endif
-
     .dictionary = lzw_dict_new(),
     .previous_phrase = INVALID_INDEX,
   };
