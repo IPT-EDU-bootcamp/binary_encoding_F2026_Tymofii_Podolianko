@@ -3,6 +3,7 @@
 #include "lzw_decoder.h"
 #include "lzw_dictionary.h"
 #include "lzw_encoder.h"
+#include "lzw_file.h"
 #include <alloca.h>
 #include <bits/getopt_core.h>
 #include <err.h>
@@ -68,14 +69,25 @@ encoder_encode_callback(size_t code_bit_length, uint8_t* code, void* arg_)
 }
 
 static bool
-encode(FILE* const input_file, struct BitStream* const output_stream)
+encode(FILE* const input_file,
+       struct BitStream* const output_stream,
+       LZWEncoderConfiguration encoder_configuration)
 {
   bool error = false;
   EncoderCodeOutputCallbackArg callback_arg = {
     .output_stream = output_stream,
     .error = &error,
   };
-  LZWEncoder encoder = lzw_encoder_new(nullptr);
+
+  LZWFileHeader const file_header = {
+    .dictionary_size_limit = encoder_configuration.dictionary_size_limit,
+  };
+  if (sizeof(file_header) * CHAR_BIT !=
+      WriteBitSequence(
+        output_stream, (void*)&file_header, sizeof(file_header) * CHAR_BIT))
+    return false;
+
+  LZWEncoder encoder = lzw_encoder_new(&encoder_configuration);
   error |= lzw_encoder_encode(
     &encoder, input_file, encoder_encode_callback, &callback_arg);
   lzw_encoder_destroy(&encoder);
@@ -84,7 +96,9 @@ encode(FILE* const input_file, struct BitStream* const output_stream)
 
 /// \returns \c true on error, \c false otherwise.
 static bool
-encoder(char* const input_file_path, char* const output_file_path)
+encoder(char* const input_file_path,
+        char* const output_file_path,
+        LZWEncoderConfiguration const encoder_configuration)
 {
   bool error = false;
   FILE* input_file = stdin;
@@ -106,7 +120,7 @@ encoder(char* const input_file_path, char* const output_file_path)
         "could not open output file '%s' as a bit stream for writing",
         output_file_path);
 
-  error |= encode(input_file, &output_stream);
+  error |= encode(input_file, &output_stream, encoder_configuration);
 
   if (CloseBitStream(&output_stream))
     warn("error closing output stream");
@@ -135,14 +149,28 @@ decoder_phrase_output_callback(size_t count, symbol_t phrase[count], void* arg_)
 static bool
 decode(struct BitStream* const input_stream, FILE* const output_file)
 {
-  bool err = false;
+  LZWFileHeader file_header;
+  if (sizeof(file_header) * CHAR_BIT !=
+      ReadBitSequence(
+        input_stream, (void*)&file_header, sizeof(file_header) * CHAR_BIT)) {
+    error(0, 0, "could not read compressed file header");
+    return true;
+  }
 
+  bool err = false;
   DecoderPhraseOutputCallbackArg callback_arg = {
     .error = &err,
     .output_file = output_file,
   };
 
-  LZWDecoder decoder = lzw_decoder_new(nullptr);
+  LZWDecoderConfiguration configuration = (LZWDecoderConfiguration){
+    .dictionary_size_limit = file_header.dictionary_size_limit,
+  };
+
+  debug_printf("LZWDecoderConfiguration: .dictionary_size_limit=%lu\n",
+               configuration.dictionary_size_limit);
+
+  LZWDecoder decoder = lzw_decoder_new(&configuration);
   err = lzw_decoder_decode(
     &decoder, input_stream, decoder_phrase_output_callback, &callback_arg);
   lzw_decoder_destroy(&decoder);
@@ -267,7 +295,11 @@ main(const int argc, char* const argv[const])
   if (decode)
     error = decoder(input_file_path, output_file_path);
   else
-    error = encoder(input_file_path, output_file_path);
+    error = encoder(input_file_path,
+                    output_file_path,
+                    (LZWEncoderConfiguration){
+                      .dictionary_size_limit = dictionary_size_limit,
+                    });
 
   if (free_output_path)
     free(output_file_path);

@@ -4,6 +4,7 @@
 
 typedef struct
 {
+  size_t dictionary_size_limit;
 } LZWDecoderConfiguration;
 
 typedef struct
@@ -11,6 +12,7 @@ typedef struct
   uint8_t index_width;
   LZWDictionary dictionary;
   index_t previous_phrase;
+  LZWDecoderConfiguration configuration;
 } LZWDecoder;
 
 /// Callback type for lzw_decoder_decode() callbacks.

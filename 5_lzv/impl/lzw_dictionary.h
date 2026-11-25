@@ -7,6 +7,7 @@
 #define ALPHABET_SIZE sizeof(SYMBOL_T) * 8
 #define INVALID_INDEX ((INDEX_T)(-1))
 #define DICTIONARY_ALLOC_STEP 4096
+#define DICTIONARY_PREFILLED_INDEX_WIDTH 8
 
 typedef SYMBOL_T symbol_t;
 typedef INDEX_T index_t;

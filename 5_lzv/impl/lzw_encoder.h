@@ -4,12 +4,15 @@
 
 typedef struct
 {
+  size_t dictionary_size_limit;
 } LZWEncoderConfiguration;
 
 typedef struct
 {
+  index_t current_prefix;
   uint8_t index_width;
   LZWDictionary dictionary;
+  LZWEncoderConfiguration const configuration;
 } LZWEncoder;
 
 /// Callback type for lzw_encoder_encode() callbacks.
