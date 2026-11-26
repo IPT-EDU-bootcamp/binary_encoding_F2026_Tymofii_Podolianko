@@ -42,14 +42,6 @@
   "         show this usage message\n"
 // clang-format on
 
-// typedef struct
-// {
-//   /// Maximum number of entries that the dictionary implementation can hold.
-//   size_t max_dictionary_size;
-//   /// How the coders should handle dictionary overflow. `clear`, `freeze`.
-//   int dictionary_overflow_action;
-// } CoderConfig;
-
 typedef struct
 {
   struct BitStream* output_stream;
