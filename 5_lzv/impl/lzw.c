@@ -290,19 +290,21 @@ main(const int argc, char* const argv[const])
     strcat(output_file_path, DEFAULT_FILENAME_EXTENSION);
   }
 
-  bool error;
+  bool err;
 
   if (decode)
-    error = decoder(input_file_path, output_file_path);
+    err = decoder(input_file_path, output_file_path);
   else
-    error = encoder(input_file_path,
-                    output_file_path,
-                    (LZWEncoderConfiguration){
-                      .dictionary_size_limit = dictionary_size_limit,
-                    });
+    err = encoder(input_file_path,
+                  output_file_path,
+                  (LZWEncoderConfiguration){
+                    .dictionary_size_limit = dictionary_size_limit,
+                  });
+  if (err)
+    error(0, 0, "processing error");
 
   if (free_output_path)
     free(output_file_path);
 
-  return error;
+  return err;
 }
