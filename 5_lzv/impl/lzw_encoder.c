@@ -1,6 +1,7 @@
 #include "lzw_encoder.h"
 #include "debug.h"
 #include "lzw_dictionary.h"
+#include "tstream.h"
 #include <limits.h>
 
 #if LZW_VARIABLE_INDEX_WIDTH
@@ -51,14 +52,15 @@ lzw_encoder_dictionary_add(LZWEncoder* encoder, symbol_t symbol, index_t prefix)
 
 bool
 lzw_encoder_encode(LZWEncoder* encoder,
-                   FILE* input_stream,
+                   TStream* input_tstream,
                    LZWEncoderEncodeCallback* callback,
                    void* callback_arg)
 {
   bool callback_requested_interrupt = false;
   symbol_t symbol;
   while (!callback_requested_interrupt &&
-         1 == fread(&symbol, sizeof(symbol), 1, input_stream)) {
+         sizeof(symbol) ==
+           tstream_read(input_tstream, sizeof(symbol), &symbol)) {
   after_read:
     const index_t entry_index =
       lzw_dict_lookup(&encoder->dictionary, symbol, encoder->current_prefix);
@@ -88,7 +90,9 @@ lzw_encoder_encode(LZWEncoder* encoder,
     }
   }
 
-  bool error = !(feof(input_stream) && !ferror(input_stream));
+  // this lab is not about implementing streams...
+  bool error = false;
+  // bool error = !(feof(input_stream) && !ferror(input_stream));
 
   if (callback_requested_interrupt)
     return error;

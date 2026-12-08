@@ -1,10 +1,13 @@
 #include "lzw_dictionary.h"
+#include "tstream.h"
 #include <stdint.h>
 #include <stdio.h>
 
 typedef struct
 {
   size_t dictionary_size_limit;
+  bool bwt;
+  bool mtf;
 } LZWEncoderConfiguration;
 
 typedef struct
@@ -28,6 +31,6 @@ lzw_encoder_destroy(LZWEncoder* encoder);
 
 bool
 lzw_encoder_encode(LZWEncoder* encoder,
-                   FILE* input_stream,
+                   TStream* input_tstream,
                    LZWEncoderEncodeCallback callback,
                    void* callback_arg);
