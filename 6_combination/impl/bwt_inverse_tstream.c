@@ -91,6 +91,8 @@ bwt_inverse_tstream_write(TStream* stream,
         memcpy(state->accept.ptr, source, copy_from_source_count);
         state->accept.ptr += copy_from_source_count;
         state->accept.count -= copy_from_source_count;
+        accounted_for += copy_from_source_count;
+        source += copy_from_source_count;
         if (!state->accept.count) {
           bwt_transform_inverse(state->buffer.length,
                                 state->buffer.ptr,
@@ -99,10 +101,11 @@ bwt_inverse_tstream_write(TStream* stream,
           state->write.ptr = state->buffer.ptr;
           state->write.count = state->buffer.length;
           state->state = BWTINVERSESTREAM_STATE_WRITE_BUFFERED_DATA;
+        } else {
+          break;
         }
-        accounted_for += copy_from_source_count;
-        source += copy_from_source_count;
-      } break;
+      }
+        [[fallthrough]];
 
       case BWTINVERSESTREAM_STATE_WRITE_BUFFERED_DATA: {
         const size_t to_write = state->write.count;
@@ -165,10 +168,11 @@ bwt_inverse_tstream_close(TStream* stream)
       }
     } break;
     case BWTINVERSESTREAM_STATE_COLLECTING_METADATA:
-      assert(false); // would error here if we had error propagation
+      // ensure no partial  metadata has been read -- would bean corrupted data
+      assert(state->accept.count == sizeof(state->transform_index));
       break;
     case BWTINVERSESTREAM_STATE_WRITE_BUFFERED_DATA:
-      assert(false); // this should not have happened
+      assert(0 == state->write.count); // this should not have happened
       break;
   }
 }
