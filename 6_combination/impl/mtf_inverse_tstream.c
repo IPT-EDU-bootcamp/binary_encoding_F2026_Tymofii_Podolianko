@@ -76,16 +76,19 @@ mtf_inverse_tstream_write(TStream* stream,
         memcpy(state->accept.ptr, source, copy_from_source_count);
         state->accept.ptr += copy_from_source_count;
         state->accept.count -= copy_from_source_count;
+        accounted_for += copy_from_source_count;
+        source += copy_from_source_count;
         if (!state->accept.count) {
           mtf_transform_inverse(
             state->buffer.length, state->buffer.ptr, state->buffer.ptr);
           state->write.ptr = state->buffer.ptr;
           state->write.count = state->buffer.length;
           state->state = MTFINVERSESTREAM_STATE_WRITE_BUFFERED_DATA;
+        } else {
+          break;
         }
-        accounted_for += copy_from_source_count;
-        source += copy_from_source_count;
-      } break;
+        [[fallthrough]];
+      };
 
       case MTFINVERSESTREAM_STATE_WRITE_BUFFERED_DATA: {
         const size_t to_write = state->write.count;
@@ -146,7 +149,7 @@ mtf_inverse_tstream_close(TStream* stream)
       }
     } break;
     case MTFINVERSESTREAM_STATE_WRITE_BUFFERED_DATA:
-      assert(false); // this should not have happened
+      assert(0 == state->write.count); // this should not have happened
       break;
   }
 }
