@@ -1,9 +1,7 @@
 #include "bwt_transform.h"
 #include "tstream.h"
-#include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
 enum BWTTStreamState : uint8_t
 {
