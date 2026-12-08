@@ -21,9 +21,16 @@ typedef struct TStream
     struct
     {
       void* impl_state;
-      size_t (*impl_read_function)(TStream* stream,
-                                   size_t length,
-                                   uint8_t destination[length]);
+      union
+      {
+        size_t (*impl_read_function)(TStream* stream,
+                                     size_t length,
+                                     uint8_t destination[length]);
+        size_t (*impl_write_function)(TStream* stream,
+                                      size_t length,
+                                      uint8_t source[length]);
+      };
+      void (*impl_close_function)(TStream* stream);
     };
   };
 } TStream;

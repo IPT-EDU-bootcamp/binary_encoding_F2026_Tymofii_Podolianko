@@ -9,21 +9,8 @@
 #include <stdlib.h>
 
 bool
-tstream_open(TStream** tstream_ptr,
-             const char path[const],
-             enum TStreamMode mode)
+tstream_from_file(TStream** tstream_ptr, FILE* file, enum TStreamMode mode)
 {
-  char* file_mode = "rb";
-  switch (mode) {
-    case TSTREAM_MODE_READ:
-      file_mode = "rb";
-      break;
-    case TSTREAM_MODE_WRITE:
-      file_mode = "wb";
-  }
-  FILE* file = fopen(path, file_mode);
-  if (!file)
-    return true;
   TStream* tstream = malloc(sizeof(*tstream));
   if (!tstream) {
     int preserved_errno = errno;
@@ -40,6 +27,25 @@ tstream_open(TStream** tstream_ptr,
 }
 
 bool
+tstream_open(TStream** tstream_ptr,
+             const char path[const],
+             enum TStreamMode mode)
+{
+  char* file_mode = "rb";
+  switch (mode) {
+    case TSTREAM_MODE_READ:
+      file_mode = "rb";
+      break;
+    case TSTREAM_MODE_WRITE:
+      file_mode = "wb";
+  }
+  FILE* file = fopen(path, file_mode);
+  if (!file)
+    return true;
+  return tstream_from_file(tstream_ptr, file, mode);
+}
+
+bool
 tstream_close(TStream* tstream)
 {
   switch (tstream->type) {
@@ -49,6 +55,9 @@ tstream_close(TStream* tstream)
       return close_error;
       break;
     case TSTREAM_TYPE_IMPL:
+      if (tstream->impl_close_function) {
+        tstream->impl_close_function(tstream);
+      }
       free(tstream->impl_state);
       free(tstream);
       break;
@@ -57,9 +66,9 @@ tstream_close(TStream* tstream)
 }
 
 static inline size_t
-tstream_read_typed(TStream* const tstream,
-                   size_t const length,
-                   uint8_t destination[const length])
+tstream_dispatch_read(TStream* const tstream,
+                      size_t const length,
+                      uint8_t destination[const length])
 {
   switch (tstream->type) {
     case TSTREAM_TYPE_FILE: {
@@ -94,7 +103,7 @@ tstream_read(TStream* const tstream,
   size_t supplied = 0;
   while (supplied < length) {
     const size_t read =
-      tstream_read_typed(tstream, length - supplied, &destination[supplied]);
+      tstream_dispatch_read(tstream, length - supplied, &destination[supplied]);
     debug_printf("%p read %lu\n", tstream, read);
     if (!read)
       break;
@@ -105,4 +114,19 @@ tstream_read(TStream* const tstream,
 }
 
 size_t
-tstream_write(TStream* tstream, size_t length, uint8_t source[length]);
+tstream_write(TStream* tstream, size_t length, uint8_t source[length])
+{
+  assert(tstream->mode == TSTREAM_MODE_WRITE);
+  size_t written = 0;
+
+  switch (tstream->type) {
+    case TSTREAM_TYPE_FILE:
+      written = fwrite(source, 1, length, tstream->file);
+      break;
+    case TSTREAM_TYPE_IMPL:
+      written = tstream->impl_write_function(tstream, length, source);
+      break;
+  }
+
+  return written;
+}
