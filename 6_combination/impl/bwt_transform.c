@@ -5,32 +5,7 @@
 #include <stdckdint.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
-
-static void
-bwt_eprint_bwm(size_t side_length, uint8_t* bwm)
-{
-  size_t row = 0;
-  do {
-    size_t col = 0;
-    do {
-      fprintf(stderr, "%c ", bwm[row * side_length + col]);
-    } while (++col != side_length);
-    fprintf(stderr, "\n");
-  } while (++row != side_length);
-}
-
-static void
-bwt_eprintf_rows(size_t row_count, uint8_t* rows[row_count])
-{
-  for (size_t row = 0; row < row_count; row++) {
-    for (size_t col = 0; col < row_count; col++) {
-      fprintf(stderr, "%c ", rows[row][col]);
-    }
-    fprintf(stderr, "\n");
-  }
-}
 
 static void
 bwt_count_sort_rows(size_t row_count,
@@ -57,10 +32,6 @@ bwt_count_sort_rows(size_t row_count,
     results[counter_decremented] = rows[i];
   }
 
-  fprintf(stderr, "Results:\n");
-  bwt_eprintf_rows(row_count, results);
-  fprintf(stderr, "\n");
-
   memcpy(out_rows, results, row_count * sizeof(*out_rows));
 }
 
@@ -70,10 +41,7 @@ bwt_radix_sort(size_t row_count,
                uint8_t* output_rows[row_count])
 {
   for (size_t s = 1; s <= row_count; s++) {
-    fprintf(stderr, "Sorting by column %lu\n", row_count - s);
     bwt_count_sort_rows(row_count, rows, output_rows, row_count - s);
-    fprintf(stderr, "\n");
-    bwt_eprintf_rows(row_count, output_rows);
   }
 }
 
@@ -81,12 +49,9 @@ size_t
 bwt_transform(size_t length, uint8_t input[length], uint8_t output[length])
 {
   assert(length > 0);
-
-  // Build ~~BMW~~ BWM?
   size_t bwm_size = 0;
   assert(!ckd_mul(&bwm_size, length, length));
   uint8_t* bwm = alloca(bwm_size);
-
   uint8_t** rows = alloca(sizeof(uint8_t*) * length);
 
   size_t shift = 0;
@@ -102,15 +67,7 @@ bwt_transform(size_t length, uint8_t input[length], uint8_t output[length])
     } while (++row != length);
   }
 
-  fprintf(stderr, "Matrix: \n");
-  bwt_eprint_bwm(length, bwm);
-  fprintf(stderr, "\n");
-  fprintf(stderr, "Rows: \n");
-  bwt_eprintf_rows(length, rows);
-  fprintf(stderr, "\n");
   bwt_radix_sort(length, rows, rows);
-  fprintf(stderr, "\n   \\| |/\n\n");
-  bwt_eprintf_rows(length, rows);
 
   size_t index = 0;
   for (size_t i = 0; i < length; i++) {
@@ -124,7 +81,7 @@ bwt_transform(size_t length, uint8_t input[length], uint8_t output[length])
 }
 
 static void
-btw_build_t(size_t length, uint8_t array[length], size_t t[length])
+bwt_build_t(size_t length, uint8_t array[length], size_t t[length])
 {
   size_t counters[UINT8_MAX + 1] = {};
 
@@ -150,25 +107,14 @@ bwt_transform_inverse(size_t length,
                       size_t index)
 {
   size_t* t = alloca(sizeof(size_t) * length);
-  btw_build_t(length, input, t);
+  bwt_build_t(length, input, t);
 
   uint8_t* temp = alloca(sizeof(*output) * length);
   size_t pos = index;
 
-  fprintf(stderr, "T:\n   ");
-  for (size_t i = 0; i < length; i++)
-    fprintf(stderr, "%lu ", i);
-  fprintf(stderr, "\n   ");
-  for (size_t i = 0; i < length; i++)
-    fprintf(stderr, "%lu ", t[i]);
-  fprintf(stderr, "\n");
-
-  fprintf(stderr, "pos T[pos] res[i]\n");
   for (size_t i = 0; i < length; i++) {
-    fprintf(stderr, "%-3lu ", pos);
     pos = t[pos];
     temp[i] = input[pos];
-    fprintf(stderr, "%6lu %6lu\n", pos, (size_t)temp[i]);
   }
 
   memcpy(output, temp, length);
