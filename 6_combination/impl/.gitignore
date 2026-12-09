@@ -2,6 +2,7 @@
 *
 !Makefile
 !.gitignore
+!README.md
 !*/
 !*.h
 !*.c
