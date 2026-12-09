@@ -1,4 +1,4 @@
-OPTIONS +=
+OPTIONS += LZW_VARIABLE_INDEX_WIDTH
 LIBBIT_STREAM_PATH := ../../3_bit_stream/impl
 CFLAGS_WARNINGS += -Wall -Wextra -Wno-old-style-declaration  # GNU GCC vs 6.11.5 C23
 CFLAGS_DEFINE_OPTIONS := $(foreach option,$(OPTIONS),-D$(option))
