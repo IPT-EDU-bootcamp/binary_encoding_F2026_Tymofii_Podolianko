@@ -6,6 +6,7 @@
 #include "lzw_dictionary.h"
 #include "lzw_encoder.h"
 #include "lzw_file.h"
+#include "mtf_inverse_tstream.h"
 #include "mtf_tstream.h"
 #include "tstream.h"
 #include <alloca.h>
@@ -217,17 +218,22 @@ lzw_new_decoder_tstream(TStream** stream_ptr,
     top_stream = stream;
   }
 
-  if (mtf) {
-    TStream* stream;
-    assert(false); // not implemented
-    top_stream = stream;
-  }
-
   if (bwt) {
     TStream* stream;
     uint8_t* const buffer = malloc(TRANSFORM_BLOCK_SIZE);
     assert(buffer);
     if (bwt_inverse_tstream_from_write_stream(
+          &stream, top_stream, TRANSFORM_BLOCK_SIZE, buffer)) {
+      assert(false); // no time to implement normally
+    }
+    top_stream = stream;
+  }
+
+  if (mtf) {
+    TStream* stream;
+    uint8_t* const buffer = malloc(TRANSFORM_BLOCK_SIZE);
+    assert(buffer);
+    if (mtf_inverse_tstream_from_write_stream(
           &stream, top_stream, TRANSFORM_BLOCK_SIZE, buffer)) {
       assert(false); // no time to implement normally
     }
@@ -309,13 +315,9 @@ decoder(char* const input_file_path, char* const output_file_path)
   }
 
   error |= decode(&input_stream, output_file);
-  error |= !(feof(input_stream.file) && !ferror(input_stream.file));
 
   if (CloseBitStream(&input_stream))
     warn("error closing input stream");
-
-  if (output_file != stdout)
-    fclose(output_file);
 
   return error;
 }
