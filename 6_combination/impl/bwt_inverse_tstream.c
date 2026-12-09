@@ -175,4 +175,5 @@ bwt_inverse_tstream_close(TStream* stream)
       assert(0 == state->write.count); // this should not have happened
       break;
   }
+  tstream_close(state->destination);
 }
