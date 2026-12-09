@@ -104,7 +104,6 @@ mtf_tstream_read(TStream* stream, size_t length, uint8_t* destination)
                                   ? remaining
                                   : state->buffer.data_count;
       memcpy(destination, state->buffer.data_start, copy_count);
-      destination += copy_count;
       /* DEBUG */
       {
         debug_printf("Copied %lu bytes for caller\n", copy_count);
@@ -114,6 +113,7 @@ mtf_tstream_read(TStream* stream, size_t length, uint8_t* destination)
         debug_printf_continue("\n");
       }
       /* END DEBUG */
+      destination += copy_count;
       state->buffer.data_start += copy_count;
       supplied += copy_count;
       state->buffer.data_count -= copy_count;
