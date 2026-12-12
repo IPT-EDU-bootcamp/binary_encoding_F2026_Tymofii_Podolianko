@@ -36,5 +36,5 @@ main(void)
             sizeof(g) / sizeof(*g),
             g,
             points);
-  printf("= %#hx != %#hx\n", points[0], ALPHA_P100);
+  printf("= %#hx == %#hx\n", points[0], ALPHA_P100);
 };

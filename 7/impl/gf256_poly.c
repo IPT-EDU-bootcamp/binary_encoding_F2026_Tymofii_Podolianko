@@ -36,6 +36,14 @@ poly_eval(size_t point_count,
 
   assert(poly_coef_count > 0);
 
+  if (poly_coef_count == 1) {
+    for (size_t point_idx = 0; point_idx < point_count; point_idx++) {
+      result[point_idx] = poly_coeffs[0];
+    }
+    memmove(output, result, point_array_size);
+    return;
+  }
+
   // if (poly_coef_count) {
 
   for (size_t point_idx = 0; point_idx < point_count; point_idx++) {
