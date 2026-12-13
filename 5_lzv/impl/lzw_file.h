@@ -1,3 +1,6 @@
+#ifndef LZW_FILE_H
+#define LZW_FILE_H
+
 #include <stddef.h>
 
 typedef struct
@@ -7,3 +10,5 @@ typedef struct
   bool mtf;
   bool rs;
 } LZWFileHeader;
+
+#endif

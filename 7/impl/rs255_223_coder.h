@@ -4,6 +4,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+enum : size_t
+{
+  RS255_223_K = 223,
+  RS255_223_N = 255,
+  RS255_223_2T = 32,
+};
+
 typedef struct
 {
   // Number of identified, and possibly corrected, errors
@@ -48,5 +55,18 @@ rs255_223_decode(size_t code_length,
                  size_t message_buffer_size,
                  uint8_t message_buffer[message_buffer_size],
                  RS255_223VerificationInfo* verification_info);
+
+/**
+ * Verify an RS(255, 223)-coded block by computing its syndromes without
+ * decoding or correcting errors.
+ *
+ * \param code_length[in] length of the \p code block. Must not exceed
+ * \c RS255_223_N.
+ * \param code[in] buffer of \p code_length bytes of the code.
+ * \returns \c true if \p code_length > \c RS255_223_2T and all syndromes are
+ * zero, \c false if the block length is invalid or any syndrome is non-zero.
+ */
+bool
+rs255_223_verify(size_t code_length, uint8_t code[code_length]);
 
 #endif

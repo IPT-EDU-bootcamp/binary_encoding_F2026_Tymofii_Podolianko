@@ -18,6 +18,7 @@ librs255_223.a: librs255_223.a( \
     rs255_223.o \
     rs255_223_encode.o \
     rs255_223_decode.o \
+    rs255_223_verify.o \
     rs_syndrome.o \
     rs_berlekamp_massey.o \
     rs_root_search.o \
