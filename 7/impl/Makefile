@@ -4,9 +4,9 @@ CFLAGS_WARNINGS += -Wall -Wextra \
 CFLAGS_DEFINE_OPTIONS := $(foreach option,$(OPTIONS),-D$(option))
 CFLAGS += -std=c23 -D_GNU_SOURCE $(CFLAGS_DEFINE_OPTIONS) $(CFLAGS_WARNINGS)
 .PHONY:: all clean test
-all:: librs255_223.a test_rs255_223
+all:: librs255_223.a test_rs255_223 rs255_223
 clean::
-	$(RM) -- *.o librs255_223.a test_rs255_223
+	$(RM) -- *.o librs255_223.a test_rs255_223 rs255_223
 test:: test_rs255_223
 	./test_rs255_223
 librs255_223.a: ARFLAGS := crUs
@@ -25,3 +25,4 @@ librs255_223.a: librs255_223.a( \
     rs_forney.o \
 )
 test_rs255_223: librs255_223.a
+rs255_223: rs255_223_cli.o librs255_223.a
