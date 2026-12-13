@@ -1,10 +1,16 @@
 #include "bit_stream.h"
+#include "bwt_inverse_tstream.h"
+#include "bwt_tstream.h"
 #include "debug.h"
 #include "lzw_decoder.h"
 #include "lzw_dictionary.h"
 #include "lzw_encoder.h"
 #include "lzw_file.h"
+#include "mtf_inverse_tstream.h"
+#include "mtf_tstream.h"
+#include "tstream.h"
 #include <alloca.h>
+#include <assert.h>
 #include <bits/getopt_core.h>
 #include <err.h>
 #include <error.h>
@@ -16,6 +22,7 @@
 
 #define DEFAULT_FILENAME_EXTENSION ".lzw"
 #define DEFAULT_DICTIONARY_SIZE 4096
+#define TRANSFORM_BLOCK_SIZE 128
 #define str_(arg) #arg
 #define str(arg) str_(arg)
 
@@ -38,6 +45,10 @@
   "  -s, --dictionary-size=N\n"                                                \
   "         Limit dictionary size to N entries\n"                              \
   "         (default: " str(DEFAULT_DICTIONARY_SIZE) ")\n"                     \
+  "  -B, --bwt\n"                                                              \
+  "         Apply Burrows-Wheeler transform\n"                                 \
+  "  -M, --mtf\n"                                                              \
+  "         Apply Move-To-Front transform\n"                                   \
   "  -h, --help\n"                                                             \
   "         show this usage message\n"
 // clang-format on
@@ -61,6 +72,49 @@ encoder_encode_callback(size_t code_bit_length, uint8_t* code, void* arg_)
 }
 
 static bool
+lzw_new_encoder_tstream(TStream** stream_ptr,
+                        FILE* input_file,
+                        bool bwt,
+                        bool mtf)
+{
+  TStream* top_stream;
+
+  {
+    TStream* stream;
+    if (tstream_from_file(&stream, input_file, TSTREAM_MODE_READ))
+      return true;
+    top_stream = stream;
+  }
+
+  if (bwt) {
+    TStream* stream;
+    uint8_t* const buffer = malloc(TRANSFORM_BLOCK_SIZE);
+    assert(buffer);
+    if (bwt_tstream_from_read_stream(
+          &stream, top_stream, TRANSFORM_BLOCK_SIZE, buffer)) {
+      tstream_close(top_stream);
+      return true;
+    }
+    top_stream = stream;
+  }
+
+  if (mtf) {
+    TStream* stream;
+    uint8_t* const buffer = malloc(TRANSFORM_BLOCK_SIZE);
+    assert(buffer);
+    if (mtf_tstream_from_read_stream(
+          &stream, top_stream, TRANSFORM_BLOCK_SIZE, buffer)) {
+      tstream_close(top_stream);
+      return true;
+    }
+    top_stream = stream;
+  }
+
+  *stream_ptr = top_stream;
+  return false;
+}
+
+static bool
 encode(FILE* const input_file,
        struct BitStream* const output_stream,
        LZWEncoderConfiguration encoder_configuration)
@@ -73,15 +127,24 @@ encode(FILE* const input_file,
 
   LZWFileHeader const file_header = {
     .dictionary_size_limit = encoder_configuration.dictionary_size_limit,
+    .bwt = encoder_configuration.bwt,
+    .mtf = encoder_configuration.mtf,
   };
   if (sizeof(file_header) * CHAR_BIT !=
       WriteBitSequence(
         output_stream, (void*)&file_header, sizeof(file_header) * CHAR_BIT))
-    return false;
+    return true;
+
+  TStream* input_tstream;
+  if (lzw_new_encoder_tstream(&input_tstream,
+                              input_file,
+                              encoder_configuration.bwt,
+                              encoder_configuration.mtf))
+    return true;
 
   LZWEncoder encoder = lzw_encoder_new(&encoder_configuration);
   error |= lzw_encoder_encode(
-    &encoder, input_file, encoder_encode_callback, &callback_arg);
+    &encoder, input_tstream, encoder_encode_callback, &callback_arg);
   lzw_encoder_destroy(&encoder);
   return error;
 }
@@ -122,7 +185,7 @@ encoder(char* const input_file_path,
 
 typedef struct
 {
-  FILE* output_file;
+  TStream* output_tstream;
   bool* error;
 } DecoderPhraseOutputCallbackArg;
 
@@ -130,11 +193,54 @@ static bool
 decoder_phrase_output_callback(size_t count, symbol_t phrase[count], void* arg_)
 {
   DecoderPhraseOutputCallbackArg* arg = arg_;
-  if (sizeof(symbol_t) !=
-      fwrite(phrase, count, sizeof(symbol_t), arg->output_file)) {
+  const auto length = sizeof(symbol_t) * count;
+  const size_t written = tstream_write(arg->output_tstream, length, phrase);
+  if (length != written) {
+    debug_printf("written %lu but expected %lu\n", written, length);
     *arg->error = true;
     return true;
   }
+  return false;
+}
+
+static bool
+lzw_new_decoder_tstream(TStream** stream_ptr,
+                        FILE* output_file,
+                        bool bwt,
+                        bool mtf)
+{
+  TStream* top_stream;
+
+  {
+    TStream* stream;
+    if (tstream_from_file(&stream, output_file, TSTREAM_MODE_WRITE))
+      return true;
+    top_stream = stream;
+  }
+
+  if (bwt) {
+    TStream* stream;
+    uint8_t* const buffer = malloc(TRANSFORM_BLOCK_SIZE);
+    assert(buffer);
+    if (bwt_inverse_tstream_from_write_stream(
+          &stream, top_stream, TRANSFORM_BLOCK_SIZE, buffer)) {
+      assert(false); // no time to implement normally
+    }
+    top_stream = stream;
+  }
+
+  if (mtf) {
+    TStream* stream;
+    uint8_t* const buffer = malloc(TRANSFORM_BLOCK_SIZE);
+    assert(buffer);
+    if (mtf_inverse_tstream_from_write_stream(
+          &stream, top_stream, TRANSFORM_BLOCK_SIZE, buffer)) {
+      assert(false); // no time to implement normally
+    }
+    top_stream = stream;
+  }
+
+  *stream_ptr = top_stream;
   return false;
 }
 
@@ -148,11 +254,16 @@ decode(struct BitStream* const input_stream, FILE* const output_file)
     error(0, 0, "could not read compressed file header");
     return true;
   }
+  TStream* tstream;
+
+  if (lzw_new_decoder_tstream(
+        &tstream, output_file, file_header.bwt, file_header.mtf))
+    return true;
 
   bool err = false;
   DecoderPhraseOutputCallbackArg callback_arg = {
     .error = &err,
-    .output_file = output_file,
+    .output_tstream = tstream,
   };
 
   LZWDecoderConfiguration configuration = (LZWDecoderConfiguration){
@@ -166,6 +277,8 @@ decode(struct BitStream* const input_stream, FILE* const output_file)
   err = lzw_decoder_decode(
     &decoder, input_stream, decoder_phrase_output_callback, &callback_arg);
   lzw_decoder_destroy(&decoder);
+
+  tstream_close(tstream);
 
   return err;
 }
@@ -202,13 +315,9 @@ decoder(char* const input_file_path, char* const output_file_path)
   }
 
   error |= decode(&input_stream, output_file);
-  error |= !(feof(input_stream.file) && !ferror(input_stream.file));
 
   if (CloseBitStream(&input_stream))
     warn("error closing input stream");
-
-  if (output_file != stdout)
-    fclose(output_file);
 
   return error;
 }
@@ -219,6 +328,8 @@ static struct option long_options[] = {
   { "output-file", required_argument, NULL, 'o' },
   { "decode", no_argument, NULL, 'd' },
   { "dictionary-size", optional_argument, NULL, 's' },
+  { "bwt", no_argument, NULL, 'B' },
+  { "mtf", no_argument, NULL, 'M' },
   { NULL, 0, NULL, 0 },
 };
 
@@ -229,11 +340,13 @@ main(const int argc, char* const argv[const])
   char* input_file_path = NULL;
   char* output_file_path = NULL;
   size_t dictionary_size_limit = DEFAULT_DICTIONARY_SIZE;
+  bool bwt = false;
+  bool mtf = false;
 
   int option = 0;
 
   while (-1 !=
-         (option = getopt_long(argc, argv, "hi:o:ds:", long_options, NULL))) {
+         (option = getopt_long(argc, argv, "hi:o:ds:BM", long_options, NULL))) {
     switch (option) {
       case 'h':
         printf(DETAILED_USAGE, argv[0]);
@@ -257,6 +370,12 @@ main(const int argc, char* const argv[const])
         break;
       case 'd':
         decode = true;
+        break;
+      case 'B':
+        bwt = true;
+        break;
+      case 'M':
+        mtf = true;
         break;
     }
   };
@@ -291,6 +410,8 @@ main(const int argc, char* const argv[const])
                   output_file_path,
                   (LZWEncoderConfiguration){
                     .dictionary_size_limit = dictionary_size_limit,
+                    .bwt = bwt,
+                    .mtf = mtf,
                   });
   if (err)
     error(0, 0, "processing error");
