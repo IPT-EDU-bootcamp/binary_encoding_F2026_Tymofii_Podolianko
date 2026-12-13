@@ -14,14 +14,20 @@ class BitStreamMode(IntEnum):
 class CBitStream(ctypes.Structure):
     mode: int
     bitpos: int
-    file: int
+    backend_read: int
+    backend_write: int
+    backend_close: int
+    backend_ctx: int
     write_buffered: int
     buffer: int
 
     _fields_ = (
         ("mode", ctypes.c_uint8),
         ("bitpos", ctypes.c_uint8),
-        ("file", ctypes.c_voidp),
+        ("backend_read", ctypes.c_voidp),
+        ("backend_write", ctypes.c_voidp),
+        ("backend_close", ctypes.c_voidp),
+        ("backend_ctx", ctypes.c_voidp),
         ("write_buffered", ctypes.c_uint8),
         ("buffer", ctypes.c_uint8),
     )
