@@ -97,7 +97,7 @@ lzw_encoder_encode(LZWEncoder* encoder,
   if (callback_requested_interrupt)
     return error;
 
-  if (!error) {
+  if (!error && encoder->current_prefix != INVALID_INDEX) {
     debug_printf("Emit code for %lu (%hd bits)\n",
                  (size_t)encoder->current_prefix,
                  encoder->index_width);
