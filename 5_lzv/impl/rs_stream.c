@@ -371,8 +371,13 @@ rs_verify_file(FILE* input_file, bool rs_mode)
   }
 
   size_t block_index = 0;
+  size_t corrected_blocks = 0;
+  size_t rejected_blocks = 0;
+  size_t corrected_errors = 0;
   bool damaged = false;
+  bool header_invalid = false;
   uint8_t block[RS255_223_N];
+  uint8_t decoded[RS255_223_K];
 
   while (true) {
     const size_t read_len = read_full_block(input_file, RS255_223_N, block);
@@ -385,14 +390,42 @@ rs_verify_file(FILE* input_file, bool rs_mode)
     }
 
     if (read_len <= RS255_223_2T) {
-      fprintf(stderr, "Damaged block %zu (invalid length %zu)\n", block_index, read_len);
+      fprintf(stderr, "%zu: rejected (invalid length %zu)\n", block_index, read_len);
+      rejected_blocks++;
       damaged = true;
+      block_index++;
       break;
     }
 
     if (!rs255_223_verify(read_len, block)) {
-      fprintf(stderr, "%zu\n", block_index);
       damaged = true;
+      RS255_223VerificationInfo info = { .errors = 0 };
+      const size_t msg_len =
+        rs255_223_decode(read_len, block, sizeof(decoded), decoded, &info);
+      if (msg_len == 0) {
+        fprintf(stderr, "%zu: rejected\n", block_index);
+        rejected_blocks++;
+      } else {
+        fprintf(stderr, "%zu: corrected %u\n", block_index, info.errors);
+        corrected_blocks++;
+        corrected_errors += info.errors;
+        if (block_index == 0) {
+          if (msg_len < sizeof(LZWFileHeader)) {
+            fprintf(stderr,
+                    "Verify error: block 0 is too short for file header\n");
+            header_invalid = true;
+          } else {
+            LZWFileHeader header;
+            memcpy(&header, decoded, sizeof(header));
+            if (!header.rs) {
+              fprintf(
+                stderr,
+                "Verify error: file header indicates RS protection is disabled\n");
+              header_invalid = true;
+            }
+          }
+        }
+      }
     } else if (block_index == 0) {
       if (read_len < sizeof(LZWFileHeader) + RS255_223_2T) {
         fprintf(stderr, "Verify error: block 0 is too short for file header\n");
@@ -417,6 +450,17 @@ rs_verify_file(FILE* input_file, bool rs_mode)
     fprintf(stderr, "Verify error: empty RS-protected file\n");
     return 1;
   }
+
+  if (header_invalid) {
+    return 1;
+  }
+
+  printf("RS verify summary: blocks=%zu corrected_blocks=%zu "
+         "rejected_blocks=%zu corrected_errors=%zu\n",
+         block_index,
+         corrected_blocks,
+         rejected_blocks,
+         corrected_errors);
 
   return damaged ? 2 : 0;
 }
