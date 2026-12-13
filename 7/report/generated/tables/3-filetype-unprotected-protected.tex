@@ -1,0 +1,27 @@
+\begin{longtable}{lrrrrrr}
+\caption{Коефіцієнти стискання \(C = \text{Original} / \text{Compressed}\) без захисту (U) та із захистом RS(255,223) (P) за типом файлів} \label{table:3-filetype-unprotected-protected} \\
+\toprule
+\multirow{2}{*}{File type} & \multicolumn{2}{c}{\(C_{\min}\)} & \multicolumn{2}{c}{\(C_{\text{avg}}\)} & \multicolumn{2}{c}{\(C_{\max}\)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+ & U & P & U & P & U & P \\
+\midrule
+\endfirsthead
+\caption[]{Коефіцієнти стискання \(C = \text{Original} / \text{Compressed}\) без захисту (U) та із захистом RS(255,223) (P) за типом файлів} \\
+\toprule
+\multirow{2}{*}{File type} & \multicolumn{2}{c}{\(C_{\min}\)} & \multicolumn{2}{c}{\(C_{\text{avg}}\)} & \multicolumn{2}{c}{\(C_{\max}\)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+ & U & P & U & P & U & P \\
+\midrule
+\endhead
+\midrule
+\multicolumn{7}{r}{Continued on next page} \\
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+.gz & 0.732 & 0.640 & 0.760 & 0.664 & 0.974 & 0.851 \\
+.json & 2.452 & 2.144 & 5.502 & 4.811 & 6.394 & 5.591 \\
+.pdf & 0.748 & 0.654 & 1.071 & 0.937 & 1.761 & 1.540 \\
+.so & 1.562 & 1.366 & 1.751 & 1.532 & 2.521 & 2.204 \\
+.xml & 2.610 & 2.283 & 3.560 & 3.114 & 5.344 & 4.673 \\
+\end{longtable}
