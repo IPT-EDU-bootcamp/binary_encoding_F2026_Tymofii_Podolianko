@@ -1,0 +1,292 @@
+\documentclass{kpi-lab}
+\usepackage{biblatex}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[titletoc]{appendix}
+\bibliography{sources.bib}
+
+\title{
+  Комп'ютерний практикум \textnumero 5.\\
+  Реалізація алгоритму стискання даних LZW
+}
+\author{ФБ-51мн Подолянко Тимофій}
+\date{}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+
+\chapter{Алгоритм LZW}
+
+\section{Особливості реалізації}
+
+Реалізовний мовою C інструмент командного рядку дозволяє кодувати
+та декодувати фали з допомогою LZW.
+
+Єдиним параметром алгоритму є обмеження на максимальну
+кількість записів у словнику.
+Після досягнення ліміту кількості записів словник
+скидається, а кодування продовжується так, ніби поточна
+позиція вхідного потоку була початком всієї процедури кодування.
+Декодер отримує значення параметру через заголовок на
+початку закодованого файлу.
+
+При знаходженні некоректного коду виконання програми
+припиняється з ненульовим кодом виходу.
+
+\subsection{Організація словника}
+
+Словник у пам'яті представлений динамічним масивом пар
+<символ, індекс префіксу>. Окреме значення зарезервовано
+для \enquote{відсутнього індексу}.
+
+\subsection{Алгоритм пошуку фраз у словнику}
+
+Пошук виконується повним перебором пар у словнику.
+
+\subsection{Синхронізація довжини коду}
+
+Для реалізацій LZW зі змінною довжиною коду відомою є
+проблема синхронізації зміни довжини кода між кодером та
+декодером.
+
+Кодер, коли вичитує нову фразу, виписує код вже відомої фрази,
+після чого додає нову фразу до словника. У певні моменти це
+утворює індекси у словнику із більшою бітовою довжиною.
+Декодер вичитує код, потім будує новий запис у словнику.
+Тому під час реалізації декодера необхідно коректно
+передбачати довжину наступного коду.
+
+Можливі різні підходи до реалізації синхронізації.
+Відмінності в підході до збільшення довжини коду
+існують, зокрема, між стандартами TIFF 5.0 та TIFF 6.0
+(\enquote{Early Change}):
+
+\begin{quote}\small\it
+
+  When we are just starting out, we can use 9-bit codes,
+  since our new string table entries are greater than 255
+  but less than 512. But when we add table entry 512, we
+  must switch to 10-bit codes. Likewise, we switch to
+  11-bit codes at 1024, and 12-bit codes at 2048.
+
+  \dots
+
+  We add a table entry each time we get a code, so
+  GetNextCode() must switch over to 10-bit codes as soon as
+  string \#511 is stored into the table.
+
+  \normalfont
+  \hspace{1em plus 1fill}
+  --- TIFF 5.0 \cite{tiff5.0}
+\end{quote}
+
+\begin{quote}\small\it
+
+  When we are just starting out, we can use 9-bit codes,
+  since our new string table entries are greater than 255
+  but less than 512. After adding table entry 511, switch
+  to 10-bit codes (i.e., entry 512 should be a 10-bit
+  code.) Likewise, switch to 11-bit codes after table entry
+  1023, and 12-bit codes after table entry 2047.
+
+  \dots
+
+  We add a table entry each time we get a code. So,
+  GetNextCode() must switch over to 10-bit codes as soon as
+  string \#510 is stored into the table. Similarly, the
+  switch is made to 11-bit codes after \#1022 and to 12-bit
+  codes after \#2046.
+
+  \normalfont
+  \hspace{1em plus 1fill}
+  --- TIFF 6.0 \cite{tiff6.0}
+\end{quote}
+
+В TIFF також використовується байтовий алфавіт.
+Початков довжина кодів в обох версіях -- 9 бітів.
+
+В цій роботі ми скористаємося тим фактом, що перший записаний код буде
+символом з алфавіту, тобто його індекс можна представити 8
+бітами. Отже, перший код буде довжиною 8 бітів, після чого
+кодер збільшить довжину кодів так само, як і для наступних ітерацій.
+В декодері це необхідно зробити у процедурі ініціалізації,
+яка відрізняється від основного циклу декодування, оскільки
+в декодера ще нема \enquote{попередньої} фрази для
+утворення нових записів. Таким чином ми зекономимо цілий 1 біт.
+
+\subsection{Очищення словника}
+
+Після досягнення ліміту кількості записів словник
+скидається, а кодування продовжується так, ніби поточна
+позиція вхідного потоку була початком всієї процедури
+кодування. Іншими словами, здійснюється повне скидання
+стану кодування. Перший код після операції скидання
+спиратиметься лише на початковий байтовий алфавіт і матиме
+довжину 8 бітів.
+
+Обмеження на розмір словника задається для кодера, і
+передається декодеру через метадані на початку файлу.
+
+\subsection{Тестування}
+
+Були перевірена коректність кодування та декодування лише
+на наступних зразках:
+\begin{itemize}
+  \item зразки з набору даних для дослідження ефективності кодування;
+  \item приклад з послідовністю де Брюйна з \ref{sec:re-bruijn};
+  \item спеціального випадку, на якому кодер генерує код
+    512 одразу після додавання його до словнику.
+\end{itemize}
+
+Несистематично також було перевірено коректність операцій
+за різних обмежень максимальної довжини словника.
+
+\chapter{Аналіз якості стискання даних з різних джерел}
+
+\section{Аналіз якості стискання різних типів файлів}
+
+Дослідження проведено з обмеженням розміру словника у 4096 записів.
+
+Процедура та представлення результатів аналогічні до
+аналізу ефективності кодування Хаффмана у ЛР \textnumero 4.
+
+Для аналізу обрано по 10 PDF, ELF, XML, JSON,
+та gzip-стиснених файлів.
+Файли було зібрано пошуком по робочій станції під
+керуванням Manjaro Linux;
+вони є компонентами встановленого програмного забезпечення.
+
+В таблиці \ref{table:compression-analysis} наведено
+детальну інформацію про файли,
+показники вихідних файлів та файлів після стискання.
+\(C\) - відношення оригінального розміру файла до розміру
+стисненого файла,
+\(C'\) - відношення оригінального розміру файла до розміру
+коду файлу без метаданих.
+
+\input{table:compression-analysis.tex}
+
+Для gzip-стиснутих зразків та деяких PDF файлів кодування
+призвело до більшого розміру файла відносно розміру вхідного файла.
+
+Усереднені значення коефіцієнтів за типом файла наведено у
+таблиці \ref{table:compression-analysis-ft-avg}
+
+\input{table:compression-analysis-ft-avg}
+
+Мінімальне, середнє та максимальне значення для
+коефіцієнтів склали, відповідно
+\(C_{min}=0.732 C_{avg}=2.586 C_{max}= 6.395\),
+\(C'_{min}=0.732 C'_{avg}=2.586 C'_{max}= 6.395\).
+
+\subsection{Порівняння коефіцієнтів стискання із
+результатами кодування Хаффмана}
+
+У таблиці \ref{table:huffman-c-comparison} наведено
+різницю коефіцієнти стискання кодування LZW та кодування
+Хаффмана для кожного файла, тобто
+\begin{align*}
+  \varDelta C &= C_\textnormal{LZW} -
+  C_\textnormal{Huffman}
+  \text{,}
+  \\
+  \varDelta C' &= {C'}_\textnormal{LZW} - {C'}_\textnormal{Huffman}
+  \text{.}
+\end{align*}
+
+\input{table:huffman-c-comparison}
+
+У таблиці \ref{table:huffman-c-avg-comparison} наведено
+різницю усереднених по типу файла коефіцієнтів стискання
+кодування LZW та кодування Хаффмана для кожного типу файла.
+
+\input{table:huffman-c-avg-comparison}
+
+На рисунку  \ref{img:huffman-c-avg-comparison}
+наведено безпосередні значення коефіцієнтів стискання
+для кодування LZW та Хаффмана, усереднені по типу файла.
+
+\img[0.8\textwidth]
+{img/huffman-c-avg-comparison}
+{Коефіцієнти стискання LZW та Хаффмана для різних типів файлів}
+[img:huffman-c-avg-comparison]
+
+\section{Послідовності де Брюйна}
+\label{sec:re-bruijn}
+
+Послідовності де Брюйна (De Bruijn sequence) є цікавим
+об'єктом для демонстрації
+слабкої сторони словникового стискання.
+
+Візьмемо 512 елементів послідовності де Брюйна \(B(26, 2)\).
+Елементи представлені символами літер нижнього регістру ASCII:
+\begin{minted}{output}
+aabacadaeafagahaiajakalamanaoapaqarasatauavawaxayazbbcbdbebfbgbh
+bibjbkblbmbnbobpbqbrbsbtbubvbwbxbybzccdcecfcgchcicjckclcmcncocpc
+qcrcsctcucvcwcxcyczddedfdgdhdidjdkdldmdndodpdqdrdsdtdudvdwdxdydz
+eefegeheiejekelemeneoepeqereseteuevewexeyezffgfhfifjfkflfmfnfofp
+fqfrfsftfufvfwfxfyfzgghgigjgkglgmgngogpgqgrgsgtgugvgwgxgygzhhihj
+hkhlhmhnhohphqhrhshthuhvhwhxhyhziijikiliminioipiqirisitiuiviwixi
+yizjjkjljmjnjojpjqjrjsjtjujvjwjxjyjzkklkmknkokpkqkrksktkukvkwkxk
+ykzllmlnlolplqlrlsltlulvlwlxlylzmmnmompmqmrmsmtmumvmwmxmymznnonp
+\end{minted}
+
+Кодування такої послідовності призведе до збільшення її
+розміру, при тому, що кодів буде згенеровано також 512
+(примітка: в цьому прикладі використано варіант програми
+  з діагностичними повідомленнями і без передавання метаданих
+у закодованому файлі):
+\begin{minted}{shell}
+du -b cyclic_512
+echo -n "Emitted codes: "; ./lzw -i cyclic_512 |& grep Emit | wc -l
+du -b cyclic_512.lzw
+\end{minted}
+\begin{minted}{output}
+512     cyclic_512
+Emitted codes: 512
+608     cyclic_512.lzw
+\end{minted}
+
+Збільшення досягається за рахунок того, що в словник для
+кожного наступного символу додається новий запис. Виникає
+необхідність збільшити довжину коду. До появи запису з
+індексом 512 додається (і виводиться) 256 кодів довжиною 9 бітів.
+Після цього 255 кодів додається і виводиться з довжиною 10 бітів.
+Отже, сумарно \(1 \cdot 0 + 1 \cdot 256 + 2 \cdot 255 =
+766\) бітів \enquote{додатково}, тобто 96 байтів після
+округлення вгору.
+
+\section{Висновки}
+
+Кодування Хаффмана є оптимальним посимвольним кодуванням.
+Але, як виявляється, на багатьох зразках LZW демонструє
+значно кращі результати, оскільки \enquote{реальні} дані
+мають структуру, яку можна представити більш ефективно.
+
+Зокрема, LZW краще стискає дані, які містять повторювані
+послідовності.  Серед розглянутих зразків найкращих
+коефіцієнт стискання мають файли JSON, XML, та виконувані
+файли ELF (.so).
+
+Кодування Хаффмана має перевагу у стисканні вже стиснених
+зразків. Зокрема, це gzip-стиснені зразки та більшість PDF документів.
+В той час LZW призводить до збільшення розміру таких даних.
+
+\printbibliography[
+  heading=bibintoc,
+  title=Перелік джерел посилань
+]
+
+\begin{appendices}
+  \chapter{Вихідні коди}
+  Вихідні коди розміщено у
+  \href{https://github.com/IPT-EDU-bootcamp/binary_encoding_F2026_Tymofii_Podolianko/tree/master/5_lzv/impl}
+  {
+    \faGithub{}GitHub-репозиторії за посиланням
+    https://github.com/IPT-EDU-bootcamp/binary\_encoding\_F2026\_Tymofii\_Podolianko
+  }.
+\end{appendices}
+
+\end{document}
