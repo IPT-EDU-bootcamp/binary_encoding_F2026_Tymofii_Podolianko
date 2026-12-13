@@ -49,6 +49,8 @@
   "         Apply Burrows-Wheeler transform\n"                                 \
   "  -M, --mtf\n"                                                              \
   "         Apply Move-To-Front transform\n"                                   \
+  "  -R, --rs\n"                                                               \
+  "         Add Reed-Solomon RS(255,223) integrity protection\n"               \
   "  -h, --help\n"                                                             \
   "         show this usage message\n"
 // clang-format on
@@ -129,6 +131,7 @@ encode(FILE* const input_file,
     .dictionary_size_limit = encoder_configuration.dictionary_size_limit,
     .bwt = encoder_configuration.bwt,
     .mtf = encoder_configuration.mtf,
+    .rs = encoder_configuration.rs,
   };
   if (sizeof(file_header) * CHAR_BIT !=
       WriteBitSequence(
@@ -330,6 +333,7 @@ static struct option long_options[] = {
   { "dictionary-size", optional_argument, NULL, 's' },
   { "bwt", no_argument, NULL, 'B' },
   { "mtf", no_argument, NULL, 'M' },
+  { "rs", no_argument, NULL, 'R' },
   { NULL, 0, NULL, 0 },
 };
 
@@ -342,7 +346,7 @@ main(const int argc, char* const argv[const])
   size_t dictionary_size_limit = DEFAULT_DICTIONARY_SIZE;
   bool bwt = false;
   bool mtf = false;
-
+  bool rs = false;
   int option = 0;
 
   while (-1 !=
@@ -376,6 +380,9 @@ main(const int argc, char* const argv[const])
         break;
       case 'M':
         mtf = true;
+        break;
+      case 'R':
+        rs = true;
         break;
     }
   };
@@ -412,6 +419,7 @@ main(const int argc, char* const argv[const])
                     .dictionary_size_limit = dictionary_size_limit,
                     .bwt = bwt,
                     .mtf = mtf,
+                    .rs = rs,
                   });
   if (err)
     error(0, 0, "processing error");

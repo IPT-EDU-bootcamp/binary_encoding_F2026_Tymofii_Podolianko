@@ -5,4 +5,5 @@ typedef struct
   size_t dictionary_size_limit;
   bool bwt;
   bool mtf;
+  bool rs;
 } LZWFileHeader;
